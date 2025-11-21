@@ -44,8 +44,8 @@ central_side_length = 1.220 # metres, each side is a square
 c_length = central_side_length / 2 # metres, half side length
 central_corners = array([[c_length, c_length], [c_length, -c_length], [-c_length, -c_length], [-c_length, c_length]])
 
-basic_markers = list(range(100,140))
-acidic_markers = list(range(140,180))
+acidic_markers = list(range(100,140)) # red
+basic_markers = list(range(140,180)) # blue
 
-basic_sample_positions = array([(1,-1), (-1, -1), (-1,1), (1,1), (0.5, 0), (0, 0.5), (-0.5, 0), (0, -0.5)]) # metres
-acidic_sample_positions = array([(1, 0), (0, 1), (0, -1), (-1, 0), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5)]) # metres
+acidic_sample_positions = array([(1,-1), (-1, -1), (-1,1), (1,1), (0.5, 0), (0, 0.5), (-0.5, 0), (0, -0.5)]) # metres red samples
+basic_sample_positions = array([(1, 0), (0, 1), (0, -1), (-1, 0), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5)]) # metres blue samples
