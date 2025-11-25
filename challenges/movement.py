@@ -1,6 +1,17 @@
-from sr.robot3 import *
-import time
+"""
+This challenge is designed to test the robot’s ability to perform repeated movements accurately.
 
+This is a key feature for a robot as, due to manufacturing tolerances, no two motors are exactly the same. As such, your robot must account for the differences in the motors to move in a straight line. This is often achieved by adjusting the power of the motors or, in some cases, by using external references.
+
+To complete this challenge, your robot must:
+
+Autonomously complete 3 continuous circuits of a triangular path, returning its starting position to within 300 mm.
+The path must be an isosceles right-angled triangle with shorter side length of 1500±200 mm.
+The direction of travel around the path and orientation of the robot are inconsequential.
+Teams are encouraged to include in their submission video objects which establish the scale of the path traversed by the robot, for example a metre ruler.
+"""
+
+from sr.robot3 import *
 # here is our code
 
 robot = Robot()
