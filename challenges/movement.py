@@ -15,11 +15,14 @@ from sr.robot3 import *
 # here is our code
 
 robot = Robot()
-left_motor = robot.motor_board.motors[0]
-right_motor = robot.motor_board.motors[1]
+
+MOTOR_BOARD_NAME = ''
+left_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[0]
+right_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[1]
 
 left_motor_correction = 0
 right_motor_correction = 0
+motor_constant = 0.5
 
 left_90_time = 0.65
 
@@ -28,8 +31,7 @@ def stop_robot(pause_time = 1):
     right_motor.power = 0
     robot.sleep(pause_time)
 
-
-def drive_straight(time, initial_power = 0.5):
+def drive_straight(time, initial_power = motor_constant):
     if initial_power > 0:
         left_motor.power = max((initial_power + left_motor_correction), 0)
         right_motor.power = max((initial_power + right_motor_correction), 0)
@@ -40,7 +42,7 @@ def drive_straight(time, initial_power = 0.5):
     stop_robot()
 
 
-def turn_left(time,power = 0.5):
+def turn_left(time, power = motor_constant):
     left_motor.power = -power + left_motor_correction
     right_motor.power = power + right_motor_correction
     robot.sleep(time)
