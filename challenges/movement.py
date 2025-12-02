@@ -16,15 +16,15 @@ from sr.robot3 import *
 
 robot = Robot()
 
-MOTOR_BOARD_NAME = ''
+MOTOR_BOARD_NAME = 'SR0TEA'
 left_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[0]
 right_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[1]
 
 left_motor_correction = 0
-right_motor_correction = 0
-motor_constant = 0.5
+right_motor_correction = -0.011
+motor_constant = 0.32
 
-left_90_time = 0.65
+left_90_time = 0.75
 
 def stop_robot(pause_time = 1):
     left_motor.power = 0
@@ -50,28 +50,31 @@ def turn_left(time, power = motor_constant):
 
 # Change all these times completely as required
 
-drive_straight(3.60)
-turn_left(0.695)
+drive_straight(4.70)
+turn_left(0.87)
 
-drive_straight(3.15)
-turn_left(1.10)
+drive_straight(4.48)
+turn_left(1.28)
 
-drive_straight(4.60)
-turn_left(1.20)
+drive_straight(6.25)
+turn_left(1.25)
 
-drive_straight(2.95)
-turn_left(0.685)
+###
+drive_straight(4.55)
+turn_left(0.87)
 
-drive_straight(3.00)
-turn_left(1.15)
+drive_straight(4.48)
+turn_left(1.28)
 
-drive_straight(4.60)
-turn_left(1.10)
+drive_straight(6.25)
+turn_left(1.28)
 
-drive_straight(3.05)
-turn_left(0.685)
+###
+drive_straight(4.55)
+turn_left(0.87)
 
-drive_straight(3.15)
-turn_left(1.10)
+drive_straight(4.48)
+turn_left(1.28)
 
-drive_straight(4.60)
+drive_straight(6.25)
+turn_left(1.28)
