@@ -20,8 +20,8 @@ MOTOR_BOARD_NAME = 'SR0TEA'
 left_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[0]
 right_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[1]
 
-left_motor_correction = 0
-right_motor_correction = -0.011
+left_motor_correction = 0.0
+right_motor_correction = -0.001
 motor_constant = 0.32
 
 left_90_time = 0.75
@@ -50,31 +50,31 @@ def turn_left(time, power = motor_constant):
 
 # Change all these times completely as required
 
-drive_straight(4.70)
-turn_left(0.87)
+drive_straight(4.51)
+turn_left(0.77)
 
-drive_straight(4.48)
-turn_left(1.28)
+drive_straight(4.13)
+turn_left(1.13)
 
-drive_straight(6.25)
-turn_left(1.25)
-
-###
-drive_straight(4.55)
-turn_left(0.87)
-
-drive_straight(4.48)
-turn_left(1.28)
-
-drive_straight(6.25)
-turn_left(1.28)
+drive_straight(6.05)
+turn_left(1.16)
 
 ###
-drive_straight(4.55)
-turn_left(0.87)
-
 drive_straight(4.48)
-turn_left(1.28)
+turn_left(0.77)
 
-drive_straight(6.25)
-turn_left(1.28)
+drive_straight(4.13)
+turn_left(1.10)
+
+drive_straight(6.05)
+turn_left(1.13)
+
+###
+drive_straight(4.48)
+turn_left(0.75)
+
+drive_straight(4.13)
+turn_left(1.10)
+
+drive_straight(6.05)
+# turn_left(1.00)
