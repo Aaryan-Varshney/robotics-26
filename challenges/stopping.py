@@ -11,7 +11,7 @@ import time
 
 robot = Robot()
 
-MOTOR_BOARD_NAME = ''
+MOTOR_BOARD_NAME  = 'SR0TEA'
 motor_constant = 0.75
 left_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[0]
 right_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[1]

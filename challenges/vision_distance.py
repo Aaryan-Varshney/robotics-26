@@ -15,7 +15,7 @@ robot = Robot()
 
 markers = robot.camera.see()
 marker = markers[0] if markers else None
-MOTOR_BOARD_NAME = ''
+MOTOR_BOARD_NAME = 'SR0TEA'
 
 left_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[0]
 right_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[1]
