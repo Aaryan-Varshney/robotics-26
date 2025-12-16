@@ -8,110 +8,48 @@
         - LED B in green when the robot is less than 200 mm from the wall.
 """
 
+"""
+This challenge is designed to test the robot’s ability to perform repeated movements accurately.
+
+This is a key feature for a robot as, due to manufacturing tolerances, no two motors are exactly the same. As such, your robot must account for the differences in the motors to move in a straight line. This is often achieved by adjusting the power of the motors or, in some cases, by using external references.
+
+To complete this challenge, your robot must:
+
+Autonomously complete 3 continuous circuits of a triangular path, returning its starting position to within 300 mm.
+The path must be an isosceles right-angled triangle with shorter side length of 1500±200 mm.
+The direction of travel around the path and orientation of the robot are inconsequential.
+Teams are encouraged to include in their submission video objects which establish the scale of the path traversed by the robot, for example a metre ruler.
+"""
+
 from sr.robot3 import *
-from numpy import pi
+from numpy import median
+# here is our code
 
 robot = Robot()
 
-markers = robot.camera.see()
-marker = markers[0] if markers else None
-MOTOR_BOARD_NAME = 'SR0TEA'
+# MOTOR_BOARD_NAME = 'SR0TEA'
+# left_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[0]
+# right_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[1]
 
-left_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[0]
-right_motor = robot.motor_boards[MOTOR_BOARD_NAME].motors[1]
+# left_motor_correction = 0.0
+# right_motor_correction = -0.001
+# motor_constant = 0.32
 
-motor_constant = 0.25
-acceptance = 0.075 # tiny power increase/decrease for fine tuning of direction
-adjustment = 0.025 # the range about the centre of the camera frame to determine whether we are going straight enough
+trigger_pin = 9
+echo_pin = 10
 
-left_correction = 0
-right_correction = 0
+front_pins = (9,10)
 
-# forward movement
-if not marker:
-    left_motor.power = -motor_constant
-    right_motor.power = -motor_constant
-    robot.sleep(0.5)
+robot.arduino.pins[front_pins[0]].mode = OUTPUT
+robot.arduino.pins[front_pins[1]].mode = INPUT
 
-while markers and marker.position.distance >= 100:
-    if marker.position.distance > 1500:
-        robot.kch.leds[LED_B].colour = Colour.GREEN
-    elif 200 < marker.position.distance <= 1500:
+reading = median([robot.arduino.ultrasound_measure(*front_pins) for _ in range(3)])
+print(reading)
+
+while True:
+    reading = median([robot.arduino.ultrasound_measure(*front_pins) for _ in range(3)])
+    if reading <= 200:
         robot.kch.leds[LED_B].colour = Colour.BLUE
     else:
         robot.kch.leds[LED_B].colour = Colour.RED
     
-    markers = robot.camera.see()
-    if not markers:
-        break
-    marker = markers[0]
-
-    if marker.position.horizontal_angle > acceptance:
-        left_motor.power = motor_constant + adjustment
-        right_motor.power = motor_constant - adjustment
-    elif marker.position.horizontal_angle < -acceptance:
-        left_motor.power = motor_constant - adjustment
-        right_motor.power = motor_constant + adjustment
-    else:
-        left_motor.power = motor_constant
-        right_motor.power = motor_constant
-
-    left_motor.power += left_correction
-    right_motor.power += right_correction    
-
-left_motor.power = 0
-right_motor.power = 0
-
-robot.sleep(2)
-
-# REVERSE
-markers = robot.camera.see()
-
-right_correction = -0.04
-
-while not markers:
-    left_motor.power = - (motor_constant - left_correction)
-    right_motor.power = - (motor_constant - right_correction)
-    
-    markers = robot.camera.see()
-
-marker = markers[0]
-
-while markers and marker.position.distance <= 2000:
-    if marker.position.distance <= 200:
-
-        robot.kch.leds[LED_B].colour = Colour.GREEN
-
-    elif marker.position.distance <= 1500:
-
-        robot.kch.leds[LED_B].colour = Colour.BLUE
-
-    else:
-
-        robot.kch.leds[LED_B].colour = Colour.RED
-
-    markers = robot.camera.see()
-    if not markers:
-        break
-    marker = markers[0]
-
-    if marker.position.horizontal_angle > acceptance:
-        left_motor.power = -(motor_constant - adjustment)
-        right_motor.power = -(motor_constant + adjustment)
-    elif marker.position.horizontal_angle < -acceptance:
-        left_motor.power = -(motor_constant + adjustment)
-        right_motor.power = -(motor_constant - adjustment)
-    else:
-        left_motor.power = -motor_constant
-        right_motor.power = -motor_constant
-
-    # Potentially wrong due to adding to the wrong power
-    # left_motor.power += left_correction
-    # right_motor.power += right_correction
-
-    # Potentially correct
-    left_motor.power -= left_correction
-    right_motor.power += right_correction
-
-left_motor.power = 0
-right_motor.power = 0
