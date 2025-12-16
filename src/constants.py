@@ -1,5 +1,7 @@
 from numpy import array, pi
 
+motor_constant = 3 / 4
+
 arena_length = 4575 # mm
 arena_half_length = arena_length / 2 # mm
 m_dist = 0.7625
