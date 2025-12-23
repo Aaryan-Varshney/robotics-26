@@ -1,14 +1,6 @@
 import numpy as np
 MAD_THRESHOLD = 5
 
-class UnknownMarker:
-    def __init__(self, id, orientation_matrix):
-        pass
-
-    def update(self):
-        pass
-
-
 def robust_mean(data: np.array):
     """Calculate mean values from a set of data points, using the median absolute deviation to discard outliers."""
     
@@ -24,3 +16,13 @@ def robust_mean(data: np.array):
             cleaned_data.append(values)
 
     return np.mean(np.array(cleaned_data), axis=0)
+
+class UnknownMarker:
+    def __init__(self, id, orientation_matrix):
+        pass
+
+    def update(self):
+        pass
+
+
+
