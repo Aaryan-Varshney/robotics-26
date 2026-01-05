@@ -201,6 +201,94 @@ def triangulation(markers):
 
     # return x, y, theta
 
+def pose_estimation(markers):
+    """
+    Calculates the position of the robot from an individual marker
+    using the marker's position, distance from robot, yaw, and horizontal angle to robot.
+    
+    :param markers: output of robot.camera.see()
+    """
+
+    def rotate_line(line, angle, centre):
+        """
+        Rotates a line Ax + By = C by angle (radians) anticlockwise
+        about a point centre:(X, Y)
+        """
+        a, b, c = line
+        X, Y = centre
+
+        A = a*np.cos(angle) + b*np.sin(angle)
+        B = -a*np.sin(angle) + b*np.cos(angle)
+        C = c - a*X - b*Y + A*X + B*Y
+
+        return (A, B, C)
+    
+    markers = [m for m in markers if m.id in WALLS.WALL_MARKER_IDS]
+
+    x_pos = []
+    y_pos = []
+    thetas = []
+
+    for marker in markers:
+        x_m, y_m = WALLS.WALL_MARKER_POSITIONS[marker.id]
+        psi = marker.orientation.yaw
+        alpha = marker.position.horizontal_angle
+        d = marker.position.distance / 1000
+
+        # Circle is defined as (A, B, C) where (x-A)^2 + (y-B)^2 = C^2
+        circle = (x_m, y_m, d)
+        # Straight line is defined as (A, B, C) where Ax + By = C
+        match marker.id:
+            case i if i in range(0, 5):
+                wall_line = (0, 1, -2.2875)
+                theta_wall = np.pi /2
+            case i if i in range(5, 10):
+                wall_line = (1, 0, -2.2875)
+                theta_wall = 0
+            case i if i in range(10, 15):
+                wall_line = (0, 1, 2.2875)
+                theta_wall = -np.pi / 2
+            case i if i in range(15, 20):
+                wall_line = (1, 0, 2.2875)
+                theta_wall = np.pi
+            case _: continue
+
+        thetas.append(
+            theta_wall + psi - alpha
+        )
+        
+        # Rotate wall line by yaw, to get line parallel to robot, going through marker
+        par_line = rotate_line(wall_line, psi, (x_m, y_m))
+        # Rotate parallel line by -horizontal_angle (as anti-clockwise), to get the tangent line shifted to go through the marker
+        tan_line = rotate_line(par_line, -alpha, (x_m, y_m))
+
+        # Solve for point(s) on circle with same gradient as tangent line
+        m = -tan_line[0] / tan_line[1]
+        k =  -1 / m
+
+        # Quadratic coefficients
+        Aq = 1 + k**2
+        Bq = -2 * circle[0] * (1 + k**2)
+        Cq = circle[0]**2 * (1 + k**2) - circle[2]**2
+
+        x_vals = np.roots([Aq, Bq, Cq])
+        y_vals = map(
+            lambda x: circle[1] + k * (x - circle[0]),
+            x_vals
+        )
+        points = list(zip(x_vals, y_vals))
+        points = ((points[1][0], points[0][1]), (points[0][0], points[1][1]))
+        inside = next(p for p in points if abs(p[0]) <= 2.2875 and abs(p[1]) <= 2.2875)
+
+        x_pos.append(inside[0])
+        y_pos.append(inside[1])
+
+    x = robust_mean(x_pos)
+    y = robust_mean(y_pos)
+    theta = robust_mean(thetas)
+    
+    return (x, y, theta)
+
 
 def get_marker_position(marker_id):
     """Returns the (expected) position of a marker in the arena"""
