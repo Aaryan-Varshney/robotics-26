@@ -41,7 +41,31 @@ def calculate_angle_to_coord(target_coords, position_vector):
     """
     return alpha
 
-def power_sigmoid(distance : float) -> float:
+# def power_sigmoid(distance : float) -> float:
+#     """
+#     Calculates the power to apply to the motors to drive the robot towards a target.
+#     Args:
+#         distance (float): The distance to the target.
+#     Returns:
+#         float: The power to apply to the motors.
+#     """
+        
+#     #TODO: Complete
+#     return 0
+
+# def angle_sigmoid(angle: float)-> tuple[float, float]:
+#     """
+#     Calculates the power to apply to the motors to turn the robot towards a target.
+#     Args:
+#         angle (float): The angle to turn by.
+#     Returns:
+#         tuple: A tuple containing the power to apply to the left and right motors.
+#     """
+
+#     #TODO: Complete
+#     return 0, 0 # Left & Right Power
+
+def power_sigmoid(distance : float)-> float:
     """
     Calculates the power to apply to the motors to drive the robot towards a target.
     Args:
@@ -49,9 +73,12 @@ def power_sigmoid(distance : float) -> float:
     Returns:
         float: The power to apply to the motors.
     """
-        
-    #TODO: Complete
-    return 0
+    distance = distance / 1000 # converts mm to metres
+    a, b = MOTORS.POWER_SIGMOID_ARGUMENTS
+
+    power = a/(1 + np.exp(-b*distance)) - a/2 # y = a/(1 + e^(-b*x)) - a/2
+
+    return power
 
 def angle_sigmoid(angle: float)-> tuple[float, float]:
     """
@@ -61,9 +88,25 @@ def angle_sigmoid(angle: float)-> tuple[float, float]:
     Returns:
         tuple: A tuple containing the power to apply to the left and right motors.
     """
+    acceptance_range = 0.005
+    angle = round(angle, 4)
+    abs_angle = abs(angle)
+    
+    left_power = 0
+    right_power = 0
 
-    #TODO: Complete
-    return 0, 0 # Left & Right Power
+    if abs_angle > acceptance_range:
+        a, b = MOTORS.ANGLE_SIGMOID_ARGUMENTS
+        adjustment = a/(1 + np.exp(-b*abs_angle)) - a/2 # y = a/(1 + e^(-b*x)) - a/2
+
+        if angle < 0:
+            right_power = adjustment
+            left_power = -adjustment
+        else:
+            right_power = -adjustment
+            left_power = adjustment
+    
+    return left_power, right_power
 
 def calculate_motor_power(angle:float = 0, distance:float = 0)->tuple[float, float]:
     drive_power = power_sigmoid(distance)
@@ -85,12 +128,72 @@ def calculate_turn_time(theta : float):
     Returns:
         - time : time to turn the angle (s)    
     """
-    #TODO: Complete
-    return 0
+    theta = abs(theta)
+
+    # Time to accelerate form 0 to ANGULAR_VELOCITY
+    t_accel = MOTORS.ANGULAR_VELOCITY / MOTORS.ANGULAR_ACCELERATION
+    theta_accel = 0.5 * MOTORS.ANGULAR_ACCELERATION * t_accel**2
+
+    # Time to decelerate from ANGULAR_VELOCITY to 0
+    t_decel = MOTORS.ANGULAR_VELOCITY / MOTORS.ANGULAR_DECELERATION
+    theta_decel = 0.5 * MOTORS.ANGULAR_DECELERATION * t_decel**2
+
+    if theta_accel + theta_decel > theta:
+        # If the turn is too short to reach max velocity, use kinematic equation to solve for time
+        t_total = np.sqrt(2 * theta / (MOTORS.ANGULAR_ACCELERATION + MOTORS.ANGULAR_DECELERATION))
+    else:
+        # Remaining angle to be turned at constant velocity
+        theta_constant = theta - (theta_accel + theta_decel)
+        t_constant = theta_constant / MOTORS.ANGULAR_VELOCITY
+        
+        # Total time is sum of all phases
+        t_total = t_accel + t_constant + t_decel
+    
+    return t_total
 
 def calculate_drive_time(distance : float, power_built : bool = False):
-    #TODO: Complete
-    return 0
+    distance = abs(distance)
+    distance /= 1000 # Convert mm to m
+
+    if power_built: # Don't need to account for distance travelled in acceleration process since power is already built
+        t_accel = 0
+        d_accel = 0
+    else:
+        # Time to accelerate from 0 to LINEAR_VELOCITY
+        t_accel = MOTORS.LINEAR_VELOCITY / MOTORS.LINEAR_ACCELERATION
+        d_accel = 0.5 * MOTORS.LINEAR_ACCELERATION * t_accel**2
+
+    # Time to decelerate from LINEAR_VELOCITY to 0
+    t_decel = MOTORS.LINEAR_VELOCITY / MOTORS.LINEAR_DECELERATION
+    d_decel = 0.5 * MOTORS.LINEAR_DECELERATION * t_decel**2
+
+    if d_accel + d_decel > distance:
+        # If the distance is too short to reach max velocity, use kinematic equation to solve for time
+        t_total = np.sqrt(2 * distance / (MOTORS.LINEAR_ACCELERATION + MOTORS.LINEAR_DECELERATION))
+    else:
+        # Remaining distance to be traveled at constant velocity
+        d_constant = distance - (d_accel + d_decel)
+        t_constant = d_constant / MOTORS.LINEAR_VELOCITY
+
+        # Total time is sum of all phases
+        t_total = t_accel + t_constant + t_decel
+
+    return t_total
+
+# def calculate_turn_time(theta : float):
+#     """
+#     Calculates the time it takes to turn a certain angle
+#     Parameters:
+#         - theta : angle to turn to (radians)
+#     Returns:
+#         - time : time to turn the angle (s)    
+#     """
+#     #TODO: Complete
+#     return 0
+
+# def calculate_drive_time(distance : float, power_built : bool = False):
+#     #TODO: Complete
+#     return 0
 
 def robust_mean(data: np.array):
     """Calculate mean values from a set of data points, using the median absolute deviation to discard outliers."""
