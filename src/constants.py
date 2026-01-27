@@ -83,6 +83,7 @@ class MOTORS:
 
     POWER_SIGMOID_ARGUMENTS = (1.6, 0.45)
     ANGLE_SIGMOID_ARGUMENTS = (0.6, 1.00)
+    # Can replace with y=(abx)/4 from the taylor expansion
     """Arguments for the sigmoid function used to calculate motor power"""
 
     BUILD_DISTANCE = 500 # mm
