@@ -41,6 +41,8 @@ class ROBOT:
 
 """Constants for motors"""
 class MOTORS:
+
+    MOTOR_BOARD_NAME = "SR0TEA"
     
     MOTOR_CONSTANT = 1 / 2
     """Maximum power given to the motors"""

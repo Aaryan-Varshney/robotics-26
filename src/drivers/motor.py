@@ -1,15 +1,28 @@
+from sr.robot3 import *
+from src.utils import *
+
+from src.constants_real import *
+
+
 class MotorDriver:
+    """Controls motors of robot for movement"""
+
     def __init__(self, bot):
+
         self.bot = bot
-        self.motor_board = bot.motor_board
-        self.left_motor = self.motor_board.motors[0]
-        self.right_motor = self.motor_board.motors[1]
-    
+        
+        if bot.is_simulated:
+            self.motor_board = bot.motor_board
+        else:
+            self.motor_board = bot.motor_boards["SR0TH1Q"]
+
+
     def power(self, left, right=None):
-        if not right:
+        if right is None:
             right = left
-        self.left_motor.power = left
-        self.right_motor.power = right
+
+        self.motor_board.motors[0].power = left
+        self.motor_board.motors[1].power = right
     
-    def read_power(self):
-        return f'left: {self.left_motor.power}, right: {self.right_motor.power}'
+    def read_powers(self):
+        return f'left: {self.motor_board.motors[0].power}, right: {self.motor_board.motors[1].power}'
