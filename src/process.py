@@ -40,6 +40,45 @@ class Move(Process):
         self.missing_iterations = 0
 
         self.target = self.bot.objects.get(self.marker_id, None)
+        self.completed = False
         
     def tick(self):
         
+        self.target = self.bot.objects.get(self.marker_id, None)
+
+        if self.target:
+            self.missing_iterations = 0
+            self.seen_once = True
+
+            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance)
+            self.bot.MotorDriver.power(*motor_power)
+            
+        else:
+            self.missing_iterations += 1
+
+    def done(self):
+        
+        if self.missing_iterations == 0:
+
+            if abs(self.target.position.horizontal_angle) <= CAMERA.ACCEPTANCE_RANGE: # TODO : Is this criteria too harsh (in order to choose whether to factor in horizontal angle)
+                dist = (self.bot.UltrasoundDriver.read(1) + self.target.position.distance) / 2 # TODO : Check units, everything should be in mm?
+
+            else:
+                dist = self.target.position.distance
+                
+            if dist <= self.separation:
+                self.completed = True
+                return True
+            
+        else:
+
+            if (self.seen_once == False and self.missing_iterations >= 10) or (self.missing_iterations >= 20):
+                return True
+            
+        return False
+    
+    def complete(self):
+
+        self.bot.MotorDriver.power(0)
+        return self.completed
+            

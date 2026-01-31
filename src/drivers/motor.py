@@ -18,6 +18,9 @@ class MotorDriver:
 
 
     def power(self, left, right=None):
+
+        # TODO : Looks at current power, and if the new power is too much of a jump / decrease, it will adjust the new power for a more gradual change
+
         if right is None:
             right = left
 
