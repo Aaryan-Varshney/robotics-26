@@ -36,6 +36,8 @@ class LeBotJames:
         self.process_gen = self.process_generator()
         self.current_process = None
 
+        self.is_simulated = bool(str(self.bot.mode) == "RobotMode.DEV")
+
         #TODO: Track Historic Objects?
 
     def process_generator(self):
@@ -52,7 +54,7 @@ class LeBotJames:
         for marker in markers:
             self.objects[marker.id] = marker
 
-        self.position = utils.triangulation(markers) #TODO: Update to average Triangulation, Pose Estimation, & Kalman filter
+        self.position = utils.pose_estimation(markers) #TODO: Update to average Triangulation, Pose Estimation, & Kalman filter
 
     def is_stuck(self):
         """Check is the robot is stuck"""

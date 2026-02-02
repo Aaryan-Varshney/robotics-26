@@ -47,6 +47,8 @@ class MOTORS:
     MOTOR_CONSTANT = 1 / 2
     """Maximum power given to the motors"""
 
+    MAX_POWER_CHANGE = 0.1
+
     LINEAR_VELOCITY = 0.775 # m/s
     """Linear velocity of the robot when power in both motors is 0.75"""
 
