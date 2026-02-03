@@ -65,7 +65,7 @@ def calculate_angle_to_coord(target_coords, position_vector):
 #     #TODO: Complete
 #     return 0, 0 # Left & Right Power
 
-def power_sigmoid(distance : float)-> float:
+def power_function(distance : float)-> float:
     """
     Calculates the power to apply to the motors to drive the robot towards a target.
     Args:
@@ -74,13 +74,16 @@ def power_sigmoid(distance : float)-> float:
         float: The power to apply to the motors.
     """
     distance = distance / 1000 # converts mm to metres
-    a, b = MOTORS.POWER_SIGMOID_ARGUMENTS
+    a = MOTORS.MOTOR_CONSTANT_DISTANCE
+    b = MOTORS.MOTOR_CONSTANT
+    c = 0.5 # Controls how quickly function approaches 0, if this number is higher, a smaller distance returns a higher power
 
-    power = a/(1 + np.exp(-b*distance)) - a/2 # y = a/(1 + e^(-b*x)) - a/2
+    f = lambda x: (b / (a**3 + a*c)) * (x**3 + c*x)
+    power = min(max(f(distance), -a), a)
 
     return power
 
-def angle_sigmoid(angle: float)-> tuple[float, float]:
+def angle_function(angle: float)-> tuple[float, float]:
     """
     Calculates the power to apply to the motors to turn the robot towards a target.
     Args:
@@ -88,32 +91,21 @@ def angle_sigmoid(angle: float)-> tuple[float, float]:
     Returns:
         tuple: A tuple containing the power to apply to the left and right motors.
     """
-    acceptance_range = 0.005
-    angle = round(angle, 4)
-    abs_angle = abs(angle)
-    
-    left_power = 0
-    right_power = 0
+    a = MOTORS.MAX_ANGLE_POWER
+    b = MOTORS.MAX_ANGLE_POWER_ANGLE
 
-    if abs_angle > acceptance_range:
-        a, b = MOTORS.ANGLE_SIGMOID_ARGUMENTS
-        adjustment = a/(1 + np.exp(-b*abs_angle)) - a/2 # y = a/(1 + e^(-b*x)) - a/2
+    f = lambda x: (a/b)*x
+    power = f(angle)
 
-        if angle < 0:
-            right_power = adjustment
-            left_power = -adjustment
-        else:
-            right_power = -adjustment
-            left_power = adjustment
+    left_power = power
+    right_power = -power
     
     return left_power, right_power
 
 def calculate_motor_power(angle:float = 0, distance:float = 0)->tuple[float, float]:
-
-    # TODO: Fix / adjust power sigmoids, don't care about maximum distance (Motor Driver will take care of building power to prevent jerk), if distance is small, slow down (i.e. adjust curves to do this)
     
-    drive_power = power_sigmoid(distance)
-    left_turn, right_turn = angle_sigmoid(angle)
+    drive_power = power_function(distance)
+    left_turn, right_turn = angle_function(angle)
 
     left_power = drive_power + left_turn
     right_power = drive_power + right_turn

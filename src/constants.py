@@ -85,9 +85,9 @@ class MOTORS:
     ALIGNMENT_POWER = 0.105
     """Power to use on each motor when aligning to a pallet"""
 
-    POWER_SIGMOID_ARGUMENTS = (1.6, 0.45)
-    ANGLE_SIGMOID_ARGUMENTS = (0.6, 1.00)
-    # Can replace with y=(abx)/4 from the taylor expansion
+    MOTOR_CONSTANT_DISTANCE = 1.5
+    MAX_ANGLE_POWER = 0.25
+    MAX_ANGLE_POWER_ANGLE = pi/4
     """Arguments for the sigmoid function used to calculate motor power"""
 
     BUILD_DISTANCE = 500 # mm
