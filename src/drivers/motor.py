@@ -15,8 +15,12 @@ class MotorDriver:
         
         if bot.is_simulated:
             self.motor_board = bot.motor_board
+            self.left_sign = -1 # Wiring is reversed
+            self.right_sign = 1
         else:
             self.motor_board = bot.motor_boards[MOTORS.MOTOR_BOARD_NAME]
+            self.left_sign = 1
+            self.right_sign = 1
 
     def power(self, left, right=None):
 
@@ -30,8 +34,8 @@ class MotorDriver:
         if (right != 0) and (abs(right - self.motor_board.motos[1].power) > MOTORS.MAX_POWER_CHANGE):
             right = self.motor_board.motors[1].power + sign(right - self.motor_board.motors[1].power)*MOTORS.MAX_POWER_CHANGE
 
-        self.motor_board.motors[0].power = left
-        self.motor_board.motors[1].power = right
+        self.motor_board.motors[0].power = self.left_sign * left
+        self.motor_board.motors[1].power = self.right_sign * right
     
     def read_powers(self):
         return f'left: {self.motor_board.motors[0].power}, right: {self.motor_board.motors[1].power}'

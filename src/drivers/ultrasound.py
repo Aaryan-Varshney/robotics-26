@@ -6,6 +6,7 @@ class UltrasoundDriver:
             self.bot = bot
             self.arduino = bot.arduino
         
+            # TODO: Change to 2026 Pin Values
             self.front_pins = (2, 3)
             self.left_pins = (4, 5)
             self.right_pins = (6, 7)

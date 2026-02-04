@@ -50,7 +50,7 @@ class Move(Process):
             self.missing_iterations = 0
             self.seen_once = True
 
-            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance)
+            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance-self.separation)
             self.bot.MotorDriver.power(*motor_power)
             
         else:
@@ -82,3 +82,56 @@ class Move(Process):
         self.bot.MotorDriver.power(0)
         return self.completed
             
+class Align(Process):
+    
+    def __init__(self, bot, marker_id):
+        self.bot = bot
+        self.marker_id = marker_id
+
+        self.missing_iterations = 0
+        self.seen_once = False
+        self.completed = False
+
+    def tick(self):
+        
+        self.target = self.bot.objects.get(self.marker_id, None)
+
+        if self.target:
+            self.missing_iterations = 0
+            self.seen_once = True
+
+            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=0)
+            self.bot.MotorDriver.power(*motor_power)
+            
+        else:
+            self.missing_iterations += 1
+
+    def done(self):
+
+        if self.missing_iterations == 0:
+
+            if abs(self.target.position.horizontal_angle) <= CAMERA.ACCEPTANCE_RANGE: # TODO : Is this criteria too harsh (in order to choose whether to factor in horizontal angle)
+                self.completed = True
+                return True
+            
+        else:
+
+            if (self.seen_once == False and self.missing_iterations >= 10) or (self.missing_iterations >= 20):
+                return True
+            
+        return False
+
+    def complete(self):
+
+        self.bot.MotorDriver.power(0)
+        return self.completed
+
+
+class FindMarker(Process):
+    pass
+
+class Pick(Process):
+    pass
+
+class Drop(Process):
+    pass
