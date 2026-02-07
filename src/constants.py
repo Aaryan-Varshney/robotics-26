@@ -47,7 +47,7 @@ class MOTORS:
     MOTOR_CONSTANT = 1 / 2
     """Maximum power given to the motors"""
 
-    MAX_POWER_CHANGE = 0.1
+    MAX_POWER_CHANGE = 0.25
 
     LINEAR_VELOCITY = 0.775 # m/s
     """Linear velocity of the robot when power in both motors is 0.75"""
@@ -86,7 +86,7 @@ class MOTORS:
     """Power to use on each motor when aligning to a pallet"""
 
     MOTOR_CONSTANT_DISTANCE = 1.5
-    MAX_ANGLE_POWER = 0.25
+    MAX_ANGLE_POWER = 0.4
     MAX_ANGLE_POWER_ANGLE = pi/4
     """Arguments for the sigmoid function used to calculate motor power"""
 

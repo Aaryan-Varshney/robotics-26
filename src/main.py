@@ -8,20 +8,22 @@ from src import constants
 class LeBotJames:
     """The Superclass of our Robot"""
 
-    def __init__(self):
-        self.bot = Robot()
+    def __init__(self, existing = None):
 
-        self.motors = None
-        self.suction = None
-        self.ultrasound = None
+        if existing is None:
+            self.bot = Robot()
+        else:
+            self.bot = existing
+
+        self.MotorDriver = None
+        self.ServoDriver = None
+        self.UltrasoundDriver = None
 
         self.zone = self.bot.zone
         self.start_time = self.bot.time()
         self.previous_time = self.bot.time()
         self.current_time = self.bot.time()
         self.delta_time = 0
-
-        self.current_process = None
 
         self.objects = {}
         self.position = None
@@ -30,7 +32,7 @@ class LeBotJames:
         self.cube_in_suction = False
 
         self.stuck = False
-        self.complete_ret = False
+        self.complete_ret = None
         self.is_complete = False
 
         self.process_gen = self.process_generator()
@@ -43,7 +45,7 @@ class LeBotJames:
     def process_generator(self):
         """Generates the processes to run"""
         #TODO: Complete Function (perhaps have different stragies that we can choose from?)
-        yield None
+        yield process.Move(self, marker_id=119)
 
     def update_objects(self):
         """Update objects the robot can see"""

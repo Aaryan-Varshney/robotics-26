@@ -3,7 +3,7 @@ import numpy as np
 
 from src.utils import *
 
-from src.constants_real import *
+from src.constants import *
 
 class Process(ABC):
     """Abstract base class for robot processes."""
@@ -31,6 +31,7 @@ class Process(ABC):
 class Move(Process):
     """Takes in the bot, and the marker_id to drive to, and whether we are picking it up (defaults to True)"""
     def __init__(self, bot, marker_id, separation = 100, picking=True): # TODO: Change seperation to constant value
+        
         self.bot = bot
         self.marker_id = marker_id
         self.separation = separation
@@ -78,7 +79,6 @@ class Move(Process):
         return False
     
     def complete(self):
-
         self.bot.MotorDriver.power(0)
         return self.completed
             
@@ -135,3 +135,37 @@ class Pick(Process):
 
 class Drop(Process):
     pass
+
+
+class TestProcess(Process):
+    
+    def __init__(self, bot):
+        self.bot = bot
+
+    def tick(self):
+
+        print("\nSTATUS >> IN TICK")
+
+        print("ZONE:", self.bot.zone)
+        print("START_TIME:", self.bot.start_time)
+        print("CURRENT_PROCESS:", self.bot.current_process)
+
+        print("OBJECTS:", self.bot.objects)
+        print("POSITION:", self.bot.position)
+
+        print("STUCK:", self.bot.stuck)
+        print("PROCESS_GEN:", self.bot.process_gen)
+
+        print("IS_SIMULATED:", self.bot.is_simulated)
+
+    def done(self):
+
+        print("\nSTATUS >> IN DONE")
+
+        return True
+    
+    def complete(self):
+        
+        print("\nSTATUS >> IN COMPLETE")
+
+        return "Complete Ret"

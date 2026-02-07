@@ -1,6 +1,6 @@
 from sr.robot3 import OUT_H0, SERVO
 
-class SuctionDriver:
+class ServoDriver:
         def __init__(self, bot):
             self.bot = bot
             self.bot.power_board.outputs[OUT_H0].is_enabled = False

@@ -79,7 +79,7 @@ def power_function(distance : float)-> float:
     c = 0.5 # Controls how quickly function approaches 0, if this number is higher, a smaller distance returns a higher power
 
     f = lambda x: (b / (a**3 + a*c)) * (x**3 + c*x)
-    power = min(max(f(distance), -a), a)
+    power = min(max(f(distance), -b), b)
 
     return power
 
@@ -95,7 +95,7 @@ def angle_function(angle: float)-> tuple[float, float]:
     b = MOTORS.MAX_ANGLE_POWER_ANGLE
 
     f = lambda x: (a/b)*x
-    power = f(angle)
+    power = min(max(f(angle), -a), a)
 
     left_power = power
     right_power = -power
