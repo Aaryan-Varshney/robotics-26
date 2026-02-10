@@ -76,7 +76,7 @@ def power_function(distance : float)-> float:
     distance = distance / 1000 # converts mm to metres
     a = MOTORS.MOTOR_CONSTANT_DISTANCE
     b = MOTORS.MOTOR_CONSTANT
-    c = 0.5 # Controls how quickly function approaches 0, if this number is higher, a smaller distance returns a higher power
+    c = 0.7 # Controls how quickly function approaches 0, if this number is higher, a smaller distance returns a higher power
 
     f = lambda x: (b / (a**3 + a*c)) * (x**3 + c*x)
     power = min(max(f(distance), -b), b)

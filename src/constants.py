@@ -15,7 +15,7 @@ ANGLE_STUCKNESS_THRESHOLD = 0.05 # rad
 """Constants for camera"""
 class CAMERA:
     
-    ACCEPTANCE_RANGE = 0.01
+    ACCEPTANCE_RANGE = 0.05
     """Angle in radians which is considered to be straight ahead"""
 
     CAMERA_HEIGHT = 280 # mm
@@ -86,7 +86,7 @@ class MOTORS:
     """Power to use on each motor when aligning to a pallet"""
 
     MOTOR_CONSTANT_DISTANCE = 1.5
-    MAX_ANGLE_POWER = 0.4
+    MAX_ANGLE_POWER = 0.25
     MAX_ANGLE_POWER_ANGLE = pi/4
     """Arguments for the sigmoid function used to calculate motor power"""
 

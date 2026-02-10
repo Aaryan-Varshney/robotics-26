@@ -1,0 +1,414 @@
+import numpy as np
+from itertools import combinations
+
+from src.constants import *
+
+
+def calculate_angle_to_coord(target_coords, position_vector):
+    """
+    Calculates angle required to turn by the robot such that if faces a particular coordinate, given the 
+    Parameters:
+        target_coords - The coordinates of the point towards which to turn (x0, y0)
+        position_vector - the outputs of the triangulation function, the position of the robot (x, y, theta)
+    Returns:
+        alpha - the angle through which the robot needs to rotate (in the range -pi to pi, +ve to right, -ve to left (matches camera output))
+    """
+    if not position_vector:
+        return None
+    x0, y0 = target_coords
+
+    x, y, theta = position_vector
+    
+    # 1. Robot's heading vector r = (cos(theta), sin(theta)) - Unit vector pointing in that direction
+    r = np.array([np.cos(theta), np.sin(theta)])
+
+    # 2. Vector pointing from robot to box b = (x0 - x, y0 - y)
+    b = np.array([x0 - x, y0 - y])
+
+    # 3. Dot product: r . b
+    dot_product = np.dot(r, b)
+
+    # 4. 2D cross product (scalar in 2D): r_x * b_y - r_y * b_x
+    cross_product = r[0]*b[1] - r[1]*b[0]
+
+    # 5. Signed angle from r to b (anticlockwise)
+    alpha = np.arctan2(cross_product, dot_product)
+
+    alpha = -alpha 
+    """
+    Convert to clockwise, left is negative to match what the robot.camera.see() returns
+    in the marker.position.horizontal_angle
+    """
+    return alpha
+
+# def power_sigmoid(distance : float) -> float:
+#     """
+#     Calculates the power to apply to the motors to drive the robot towards a target.
+#     Args:
+#         distance (float): The distance to the target.
+#     Returns:
+#         float: The power to apply to the motors.
+#     """
+        
+#     #TODO: Complete
+#     return 0
+
+# def angle_sigmoid(angle: float)-> tuple[float, float]:
+#     """
+#     Calculates the power to apply to the motors to turn the robot towards a target.
+#     Args:
+#         angle (float): The angle to turn by.
+#     Returns:
+#         tuple: A tuple containing the power to apply to the left and right motors.
+#     """
+
+#     #TODO: Complete
+#     return 0, 0 # Left & Right Power
+
+def power_function(distance : float)-> float:
+    """
+    Calculates the power to apply to the motors to drive the robot towards a target.
+    Args:
+        distance (float): The distance to the target.
+    Returns:
+        float: The power to apply to the motors.
+    """
+    distance = distance / 1000 # converts mm to metres
+    a = MOTORS.MOTOR_CONSTANT_DISTANCE
+    b = MOTORS.MOTOR_CONSTANT
+    c = 0.7 # Controls how quickly function approaches 0, if this number is higher, a smaller distance returns a higher power
+
+    f = lambda x: (b / (a**3 + a*c)) * (x**3 + c*x)
+    power = min(max(f(distance), -b), b)
+
+    return power
+
+def angle_function(angle: float)-> tuple[float, float]:
+    """
+    Calculates the power to apply to the motors to turn the robot towards a target.
+    Args:
+        angle (float): The angle to turn by.
+    Returns:
+        tuple: A tuple containing the power to apply to the left and right motors.
+    """
+    a = MOTORS.MAX_ANGLE_POWER
+    b = MOTORS.MAX_ANGLE_POWER_ANGLE
+
+    f = lambda x: (a/b)*x
+    power = min(max(f(angle), -a), a)
+
+    left_power = power
+    right_power = -power
+    
+    return left_power, right_power
+
+def calculate_motor_power(angle:float = 0, distance:float = 0)->tuple[float, float]:
+    
+    drive_power = power_function(distance)
+    left_turn, right_turn = angle_function(angle)
+
+    left_power = drive_power + left_turn
+    right_power = drive_power + right_turn
+
+    left_power = round(left_power, 3)
+    right_power = round(right_power, 3)
+
+    return left_power, right_power
+
+def calculate_turn_time(theta : float):
+    """
+    Calculates the time it takes to turn a certain angle
+    Parameters:
+        - theta : angle to turn to (radians)
+    Returns:
+        - time : time to turn the angle (s)    
+    """
+    theta = abs(theta)
+
+    # Time to accelerate form 0 to ANGULAR_VELOCITY
+    t_accel = MOTORS.ANGULAR_VELOCITY / MOTORS.ANGULAR_ACCELERATION
+    theta_accel = 0.5 * MOTORS.ANGULAR_ACCELERATION * t_accel**2
+
+    # Time to decelerate from ANGULAR_VELOCITY to 0
+    t_decel = MOTORS.ANGULAR_VELOCITY / MOTORS.ANGULAR_DECELERATION
+    theta_decel = 0.5 * MOTORS.ANGULAR_DECELERATION * t_decel**2
+
+    if theta_accel + theta_decel > theta:
+        # If the turn is too short to reach max velocity, use kinematic equation to solve for time
+        t_total = np.sqrt(2 * theta / (MOTORS.ANGULAR_ACCELERATION + MOTORS.ANGULAR_DECELERATION))
+    else:
+        # Remaining angle to be turned at constant velocity
+        theta_constant = theta - (theta_accel + theta_decel)
+        t_constant = theta_constant / MOTORS.ANGULAR_VELOCITY
+        
+        # Total time is sum of all phases
+        t_total = t_accel + t_constant + t_decel
+    
+    return t_total
+
+def calculate_drive_time(distance : float, power_built : bool = False):
+    distance = abs(distance)
+    distance /= 1000 # Convert mm to m
+
+    if power_built: # Don't need to account for distance travelled in acceleration process since power is already built
+        t_accel = 0
+        d_accel = 0
+    else:
+        # Time to accelerate from 0 to LINEAR_VELOCITY
+        t_accel = MOTORS.LINEAR_VELOCITY / MOTORS.LINEAR_ACCELERATION
+        d_accel = 0.5 * MOTORS.LINEAR_ACCELERATION * t_accel**2
+
+    # Time to decelerate from LINEAR_VELOCITY to 0
+    t_decel = MOTORS.LINEAR_VELOCITY / MOTORS.LINEAR_DECELERATION
+    d_decel = 0.5 * MOTORS.LINEAR_DECELERATION * t_decel**2
+
+    if d_accel + d_decel > distance:
+        # If the distance is too short to reach max velocity, use kinematic equation to solve for time
+        t_total = np.sqrt(2 * distance / (MOTORS.LINEAR_ACCELERATION + MOTORS.LINEAR_DECELERATION))
+    else:
+        # Remaining distance to be traveled at constant velocity
+        d_constant = distance - (d_accel + d_decel)
+        t_constant = d_constant / MOTORS.LINEAR_VELOCITY
+
+        # Total time is sum of all phases
+        t_total = t_accel + t_constant + t_decel
+
+    return t_total
+
+# def calculate_turn_time(theta : float):
+#     """
+#     Calculates the time it takes to turn a certain angle
+#     Parameters:
+#         - theta : angle to turn to (radians)
+#     Returns:
+#         - time : time to turn the angle (s)    
+#     """
+#     #TODO: Complete
+#     return 0
+
+# def calculate_drive_time(distance : float, power_built : bool = False):
+#     #TODO: Complete
+#     return 0
+
+def robust_mean(data: np.array):
+    """Calculate mean values from a set of data points, using the median absolute deviation to discard outliers."""
+    
+    medians = np.median(data, axis=0)
+    # calculates the median absolute deviation
+    mad = np.median(np.absolute(data - medians), axis=0)
+
+    cleaned_data = []
+    for values in data:
+        # if any values in a set of values deviate from the median by more than MAD_THRESHOLD times the median absolute
+        # deviation, the entire set is discarded
+        if np.all(np.absolute(values - medians) <= MAD_THRESHOLD * mad):
+            cleaned_data.append(values)
+
+    return np.mean(np.array(cleaned_data), axis=0)
+
+def find_intersection(x1, y1, r1, x2, y2, r2):
+    """
+    Finds the intersection point of two circles. Filters out solutions not within the boundary of the arena
+    Used in triangulating the position of the robot.
+    """
+    dx,dy = x2-x1,y2-y1
+    d = np.sqrt(dx*dx+dy*dy)
+    if d > r1+r2:
+        return None # no solutions, the circles are separate
+    if d < abs(r1-r2):
+        return None # no solutions because one circle is contained within the other
+    if d == 0 and r1 == r2:
+        return None # circles are coincident and there are an infinite number of solutions
+
+    a = (r1*r1-r2*r2+d*d)/(2*d)
+    h = np.sqrt(r1*r1-a*a)
+    xm = x1 + a*dx/d
+    ym = y1 + a*dy/d
+    xs1 = xm + h*dy/d
+    xs2 = xm - h*dy/d
+    ys1 = ym - h*dx/d
+    ys2 = ym + h*dx/d
+
+    # if -ARENA.ARENA_HALF_EDGE <= xs1 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys1 <= ARENA.ARENA_HALF_EDGE: return (xs1, ys1)
+    # if -ARENA.ARENA_HALF_EDGE <= xs2 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys2 <= ARENA.ARENA_HALF_EDGE: return (xs2, ys2)
+    #TODO: Update code above to work with new constants (and then obviously uncomment)
+
+    return None
+
+def triangulation(markers):
+    """
+    Triangulates the position of the robot
+    """
+    #TODO: Update code to match new constants
+
+    # data = []
+    # for marker in markers:
+    #     if marker.id in WALLS.WALL_MARKER_IDS:
+    #         marker_position = WALLS.WALL_MARKER_POSITIONS[marker.id]
+    #         data.append((marker_position[0], marker_position[1], marker.position.distance/1000))
+    #     elif marker.id in DISTRICTS.MIDDLE_HIGH_RISE_IDS:
+    #         marker_position = DISTRICTS.MIDDLE_HIGH_RISES_POSITIONS[marker.id-195]
+    #         data.append((marker_position[0], marker_position[1], marker.position.distance/1000))
+    #     elif marker.id == DISTRICTS.CENTRAL_HIGH_RISE_ID:
+    #         marker_position = DISTRICTS.CENTRAL_HIGH_RISE_POSITION
+    #         data.append((marker_position[0], marker_position[1], marker.position.distance/1000))
+
+    # if len(data) < 2:
+    #     return None, None, None
+
+    # combs = tuple(combinations(range(len(data)), 2))
+
+    # x_coordinates = []
+    # y_coordinates = []
+
+    # for comb in combs:
+
+    #     first_point = data[comb[0]]
+    #     second_point = data[comb[1]]
+
+    #     intersection = find_intersection(*first_point, *second_point)
+
+    #     if intersection:
+    #         x_coordinates.append(intersection[0])
+    #         y_coordinates.append(intersection[1])
+
+    # x = robust_mean(np.array(x_coordinates))
+    # y = robust_mean(np.array(y_coordinates))
+
+    # theta_data = []
+
+    # for marker in markers:
+    #     if marker.id in WALLS.WALL_MARKER_IDS:
+
+    #         marker_position = WALLS.WALL_MARKER_POSITIONS[marker.id]
+    #         relative_position = (marker_position[0] - x, marker_position[1] - y)
+
+    #         alpha = np.arctan2(abs(relative_position[1]), abs(relative_position[0]))
+
+    #         if relative_position[0] > 0:
+    #             if relative_position[1] < 0: alpha = (2 * np.pi) - alpha
+    #         else:
+    #             if relative_position[1] > 0: alpha = np.pi - alpha
+    #             else: alpha = np.pi + alpha
+
+    #         theta = alpha + marker.position.horizontal_angle
+
+    #         theta_data.append(theta % (2 * np.pi))
+
+    # theta = robust_mean(np.array(theta_data))
+
+    # return x, y, theta
+
+def pose_estimation(markers):
+    """
+    Calculates the position of the robot from an individual marker
+    using the marker's position, distance from robot, yaw, and horizontal angle to robot.
+    
+    :param markers: output of robot.camera.see()
+    """
+
+    def rotate_line(line, angle, centre):
+        """
+        Rotates a line Ax + By = C by angle (radians) anticlockwise
+        about a point centre:(X, Y)
+        """
+        a, b, c = line
+        X, Y = centre
+
+        A = a*np.cos(angle) + b*np.sin(angle)
+        B = -a*np.sin(angle) + b*np.cos(angle)
+        C = c - a*X - b*Y + A*X + B*Y
+
+        return (A, B, C)
+    
+    markers = [m for m in markers if m.id in WALLS.WALL_MARKER_IDS]
+
+    x_pos = []
+    y_pos = []
+    thetas = []
+
+    for marker in markers:
+        x_m, y_m = WALLS.WALL_MARKER_POSITIONS[marker.id]
+        psi = marker.orientation.yaw
+        alpha = marker.position.horizontal_angle
+        d = marker.position.distance / 1000
+
+        # Circle is defined as (A, B, C) where (x-A)^2 + (y-B)^2 = C^2
+        circle = (x_m, y_m, d)
+        # Straight line is defined as (A, B, C) where Ax + By = C
+        match marker.id:
+            case i if i in range(0, 5):
+                wall_line = (0, 1, -2.2875)
+                theta_wall = np.pi /2
+            case i if i in range(5, 10):
+                wall_line = (1, 0, -2.2875)
+                theta_wall = 0
+            case i if i in range(10, 15):
+                wall_line = (0, 1, 2.2875)
+                theta_wall = -np.pi / 2
+            case i if i in range(15, 20):
+                wall_line = (1, 0, 2.2875)
+                theta_wall = np.pi
+            case _: continue
+
+        thetas.append(
+            theta_wall + psi - alpha
+        )
+        
+        # Rotate wall line by yaw, to get line parallel to robot, going through marker
+        par_line = rotate_line(wall_line, psi, (x_m, y_m))
+        # Rotate parallel line by -horizontal_angle (as anti-clockwise), to get the tangent line shifted to go through the marker
+        tan_line = rotate_line(par_line, -alpha, (x_m, y_m))
+
+        # Solve for point(s) on circle with same gradient as tangent line
+        m = -tan_line[0] / tan_line[1]
+        k =  -1 / m
+
+        # Quadratic coefficients
+        Aq = 1 + k**2
+        Bq = -2 * circle[0] * (1 + k**2)
+        Cq = circle[0]**2 * (1 + k**2) - circle[2]**2
+
+        x_vals = np.roots([Aq, Bq, Cq])
+        y_vals = map(
+            lambda x: circle[1] + k * (x - circle[0]),
+            x_vals
+        )
+        points = list(zip(x_vals, y_vals))
+        points = ((points[1][0], points[0][1]), (points[0][0], points[1][1]))
+        inside = next(p for p in points if abs(p[0]) <= 2.2875 and abs(p[1]) <= 2.2875)
+
+        x_pos.append(inside[0])
+        y_pos.append(inside[1])
+
+    x = robust_mean(x_pos)
+    y = robust_mean(y_pos)
+    theta = robust_mean(thetas)
+    
+    return (x, y, theta)
+
+
+def get_marker_position(marker_id):
+    """Returns the (expected) position of a marker in the arena"""
+    #TODO: Is this really necessary with this years game? If so, update to match constants.
+    # if marker_id in WALLS.WALL_MARKER_IDS:
+    #     return WALLS.WALL_MARKER_POSITIONS[marker_id]
+    # elif marker_id in DISTRICTS.MIDDLE_HIGH_RISE_IDS:
+    #     return DISTRICTS.MIDDLE_HIGH_RISES_POSITIONS[marker_id-195]
+    # elif marker_id == DISTRICTS.CENTRAL_HIGH_RISE_ID:
+    #     return DISTRICTS.CENTRAL_HIGH_RISE_POSITION
+    # else:
+    #     return None
+
+def dedup_in_place(lst):
+    """Turns a list into a set without changing the order of items
+    Used so far only in MarkerIDS process"""
+    seen = set()
+    i = 0
+    while i < len(lst):
+        if lst[i] in seen:
+            del lst[i]
+        else:
+            seen.add(lst[i])
+            i += 1
+    return lst
