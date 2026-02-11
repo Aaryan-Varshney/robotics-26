@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 import numpy as np
+from sr.robot3 import OUT_H0
 
 from src.utils import *
 
@@ -52,20 +53,25 @@ class Move(Process):
             self.seen_once = True
 
             motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance-self.separation)
+            print("MOTOR POWER VALUE:", *motor_power)
             self.bot.MotorDriver.power(*motor_power)
             
         else:
             self.missing_iterations += 1
 
     def done(self):
+
+        print("IN MOVE DONE, VALUE HORIZONTAL ANGLE:", self.target.position.horizontal_angle, ". VALUE Distance:", self.target.position.distance)
         
         if self.missing_iterations == 0:
 
-            if abs(self.target.position.horizontal_angle) <= CAMERA.ACCEPTANCE_RANGE: # TODO : Is this criteria too harsh (in order to choose whether to factor in horizontal angle)
-                dist = (self.bot.UltrasoundDriver.read(1) + self.target.position.distance) / 2 # TODO : Check units, everything should be in mm?
+            # if abs(self.target.position.horizontal_angle) <= CAMERA.ACCEPTANCE_RANGE: # TODO : Is this criteria too harsh (in order to choose whether to factor in horizontal angle)
+            #     dist = (self.bot.UltrasoundDriver.read(1) + self.target.position.distance) / 2 # TODO : Check units, everything should be in mm?
 
-            else:
-                dist = self.target.position.distance
+            # else:
+            #     dist = self.target.position.distance
+
+            dist = self.target.position.distance
                 
             if dist <= self.separation:
                 self.completed = True
@@ -80,6 +86,7 @@ class Move(Process):
     
     def complete(self):
         self.bot.MotorDriver.power(0)
+        print("COMPLETED:", self.completed)
         return self.completed
             
 class Align(Process):
@@ -128,13 +135,80 @@ class Align(Process):
 
 
 class FindMarker(Process):
-    pass
+    def __init__(self, bot, marker_ids):
+        self.bot = bot
+        self.marker_ids = marker_ids
+        self.complete_ret = None
+        
+        self.bot.MotorDriver.power(0.3, -0.3)
+        
+    def tick(self):
+        pass
+        
+    def done(self):
+        
+        for marker_id in self.marker_ids:
+            if marker_id in self.bot.objects:
+                self.complete_ret = marker_id
+                return True
+            
+        return False
+    
+    def complete(self):
+        self.bot.MotorDriver.power(0)
+        return self.complete_ret
+            
 
 class Pick(Process):
     pass
 
 class Drop(Process):
     pass
+
+class DumbMove(Process):
+    def __init__(self, bot, time):
+        self.bot = bot
+        self.drive_time = time
+        self.start_time = self.bot.bot.time()
+        
+        self.bot.MotorDriver.power(0.40)
+        
+    def tick(self):
+        pass
+    
+    def done(self):
+        print(self.bot.bot.time())
+        if self.bot.bot.time() - self.start_time >= self.drive_time:
+            return True
+        else:
+            return False
+        # return bool((self.bot.bot.time() - self.start_time) <= self.drive_time)
+    
+    def complete(self):
+        return None
+
+class SimPickPlace(Process):
+    def __init__(self, bot, pick=True):
+        self.bot = bot
+        self.pick = pick
+
+        self.bot.bot.servo_board.servos[0].position = -1
+
+        self.bot.power_board.outputs[OUT_H0].is_enabled = bool(self.pick)
+            
+        self.bot.bot.servo_board.servos[0].position = 1
+
+    def tick(self):
+        pass
+
+    def done(seld):
+        return True
+    
+    def complete(self):
+        return True
+
+
+        
 
 
 class TestProcess(Process):

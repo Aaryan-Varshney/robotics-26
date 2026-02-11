@@ -85,7 +85,7 @@ class MOTORS:
     ALIGNMENT_POWER = 0.105
     """Power to use on each motor when aligning to a pallet"""
 
-    MOTOR_CONSTANT_DISTANCE = 1.5
+    MOTOR_CONSTANT_DISTANCE = 1
     MAX_ANGLE_POWER = 0.25
     MAX_ANGLE_POWER_ANGLE = pi/4
     """Arguments for the sigmoid function used to calculate motor power"""
