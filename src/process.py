@@ -201,15 +201,37 @@ class SimPickPlace(Process):
     def tick(self):
         pass
 
-    def done(seld):
+    def done(self):
         return True
     
     def complete(self):
         return True
 
-
+class MoveArm(Process):
+    """
+    Add an attribute to LeBotJames to store whether the arm is currently closed or open
+    If the input to the position parameter is the same as the current state, return done straight away
+    Else wait for the time taken for the movement to happen before returning done
+    """
+    def __init__(self, bot, position):
+        """
+        Position: 0 = open, 1 = close
+        """
+        self.bot = bot
+        self.postion = position
+        self.start_time = self.bot.bot.time()
         
-
+    def tick(self):
+        """
+        Need to call the function to move the servo/arm exactly once as required
+        """
+        pass
+    
+    def done(self):
+        durations = [1.2, 0.8]
+        while self.bot.bot.time() - self.start_time <= durations[self.position]:
+            pass
+        return True
 
 class TestProcess(Process):
     
