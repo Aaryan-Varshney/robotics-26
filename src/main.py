@@ -30,6 +30,7 @@ class LeBotJames:
 
         self.cubes_in_labotory = []
         self.cube_in_suction = False
+        self.arm_position = 0 # closed initially, change to 1 if starting open
 
         self.stuck = False
         self.complete_ret = None

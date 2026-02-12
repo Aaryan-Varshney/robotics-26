@@ -215,7 +215,7 @@ class MoveArm(Process):
     """
     def __init__(self, bot, position):
         """
-        Position: 0 = open, 1 = close
+        Position: 0 = closed, 1 = open
         """
         self.bot = bot
         self.postion = position
@@ -228,10 +228,13 @@ class MoveArm(Process):
         pass
     
     def done(self):
-        durations = [1.2, 0.8]
-        while self.bot.bot.time() - self.start_time <= durations[self.position]:
-            pass
-        return True
+        durations = [0.8, 1.2] #[closing, opening]
+        if self.bot.arm_position == self.position:
+            return True
+        else:
+            # call the function to move the arm
+            self.bot.bot.sleep(durations[self.position])
+            return True
 
 class TestProcess(Process):
     
