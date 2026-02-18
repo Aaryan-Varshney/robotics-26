@@ -30,7 +30,6 @@ class LeBotJames:
 
         self.cubes_in_labotory = []
         self.cube_in_suction = False
-        self.arm_position = 0 # closed initially, change to 1 if starting open
 
         self.stuck = False
         self.complete_ret = None
@@ -46,7 +45,25 @@ class LeBotJames:
     def process_generator(self):
         """Generates the processes to run"""
         #TODO: Complete Function (perhaps have different stragies that we can choose from?)
-        yield process.Move(self, marker_id=119)
+
+        yield process.Move(self, marker_id=119, separation=400)
+        print("DONE MOVE")
+        self.bot.sleep(1)        
+        yield process.DumbMove(self, time=1)
+        print("DONE DUMB MOVE")
+        self.bot.sleep(1)    
+        yield process.SimPickPlace(self, pick=True)
+        print("DONE PICK UP")
+        self.bot.sleep(1)
+        yield process.DumbMove(self, time=-2.5)
+        self.bot.sleep(1)
+
+        yield process.FindMarker(self, [18, 19])
+        print("FOUND:", self.complete_ret)
+        self.bot.sleep(1)
+        yield process.Move(self, marker_id=self.complete_ret, separation=600)
+        self.bot.sleep(1)
+        yield process.SimPickPlace(self, pick=False)
 
     def update_objects(self):
         """Update objects the robot can see"""

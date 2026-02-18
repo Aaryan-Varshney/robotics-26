@@ -52,7 +52,7 @@ class Move(Process):
             self.missing_iterations = 0
             self.seen_once = True
 
-            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance-self.separation)
+            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance)#-self.separation)
             print("MOTOR POWER VALUE:", *motor_power)
             self.bot.MotorDriver.power(*motor_power)
             
@@ -86,7 +86,6 @@ class Move(Process):
     
     def complete(self):
         self.bot.MotorDriver.power(0)
-        print("COMPLETED:", self.completed)
         return self.completed
             
 class Align(Process):
@@ -108,6 +107,7 @@ class Align(Process):
             self.seen_once = True
 
             motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=0)
+            motor_power = tuple(map(lambda x: 2.5*x, motor_power))
             self.bot.MotorDriver.power(*motor_power)
             
         else:
@@ -168,16 +168,15 @@ class Drop(Process):
 class DumbMove(Process):
     def __init__(self, bot, time):
         self.bot = bot
-        self.drive_time = time
+        self.drive_time = abs(time)
         self.start_time = self.bot.bot.time()
         
-        self.bot.MotorDriver.power(0.40)
+        self.bot.MotorDriver.power(0.30 * (time / abs(time)))
         
     def tick(self):
         pass
     
     def done(self):
-        print(self.bot.bot.time())
         if self.bot.bot.time() - self.start_time >= self.drive_time:
             return True
         else:
@@ -185,6 +184,7 @@ class DumbMove(Process):
         # return bool((self.bot.bot.time() - self.start_time) <= self.drive_time)
     
     def complete(self):
+        self.bot.MotorDriver.power(0)
         return None
 
 class SimPickPlace(Process):
@@ -193,9 +193,9 @@ class SimPickPlace(Process):
         self.pick = pick
 
         self.bot.bot.servo_board.servos[0].position = -1
-
-        self.bot.power_board.outputs[OUT_H0].is_enabled = bool(self.pick)
-            
+        self.bot.bot.sleep(1)
+        self.bot.bot.power_board.outputs[OUT_H0].is_enabled = self.pick
+        self.bot.bot.sleep(1)    
         self.bot.bot.servo_board.servos[0].position = 1
 
     def tick(self):
@@ -207,34 +207,6 @@ class SimPickPlace(Process):
     def complete(self):
         return True
 
-class MoveArm(Process):
-    """
-    Add an attribute to LeBotJames to store whether the arm is currently closed or open
-    If the input to the position parameter is the same as the current state, return done straight away
-    Else wait for the time taken for the movement to happen before returning done
-    """
-    def __init__(self, bot, position):
-        """
-        Position: 0 = closed, 1 = open
-        """
-        self.bot = bot
-        self.postion = position
-        self.start_time = self.bot.bot.time()
-        
-    def tick(self):
-        """
-        Need to call the function to move the servo/arm exactly once as required
-        """
-        pass
-    
-    def done(self):
-        durations = [0.8, 1.2] #[closing, opening]
-        if self.bot.arm_position == self.position:
-            return True
-        else:
-            # call the function to move the arm
-            self.bot.bot.sleep(durations[self.position])
-            return True
 
 class TestProcess(Process):
     
