@@ -102,7 +102,7 @@ class SERVO:
 """Constants for arena"""
 class ARENA:
     
-    ARENA_HALF_EDGE = 2.875 # m
+    ARENA_HALF_EDGE = 2.2875 # m
     """Half the length of the arena"""
 
 """Constants for markers"""
@@ -164,7 +164,7 @@ class CENTRE:
         (-0.61, 0.61),
         (0.61, 0.61)
     ])
-    
+
 
 """Constants for Samples"""
 class SAMPLES:
@@ -179,7 +179,20 @@ class SAMPLES:
     BASIC_POSITIONS = array([
         (1, 0), (0, 1), (0, -1), (-1, 0), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5)
     ])
+    
 
+"""Constants for the Rapidly Exploring Random Trees algorithm"""
+class RRT:
+
+    CELL_SIZE = 0.05 # metres, size of blocks to split RRT grid into
+    ACCEPTANCE_RANGE = 0.25 # metres, radius of 'target zone' around target coordinates
+    
+    STEP_SIZE = 0.15 # metres, how far tree extends towards a random sample each iteration
+    MAX_ITERATIONS = 4000
+
+    GOAL_SAMPLE_RATE = 0.07 # x100%, percentage of time the goal is sampled instead of a random point
+    EDGE_CHECK_RESOLUTION = 0.025 # metres, how oftwen an edge is sampled when checking it
+        
 
 # motor_constant = 3 / 4
 

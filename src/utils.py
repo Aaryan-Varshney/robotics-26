@@ -3,6 +3,22 @@ from itertools import combinations
 
 from src.constants import *
 
+def distance(p1, p2):
+    """Gets the distance between two points in 2D space"""
+    return np.hypot(p1[0] - p2[0], p1[1] - p2[1])
+
+def calculate_object_coords(robot_coordinates, object_distance, object_angle):
+    """Calculates the position of an object using its relative data from the robot, and the
+    robot's position"""
+
+    x_r, y_r, theta_r = robot_coordinates
+
+    theta_object = theta_r - object_angle
+
+    x_obj = x_r + object_distance * np.cos(theta_object)
+    y_obj = y_r + object_distance * np.sin(theta_object)
+
+    return x_obj, y_obj
 
 def calculate_angle_to_coord(target_coords, position_vector):
     """
@@ -385,21 +401,80 @@ def pose_estimation(markers):
     x = robust_mean(x_pos)
     y = robust_mean(y_pos)
     theta = robust_mean(thetas)
-    
+
     return (x, y, theta)
 
 
-def get_marker_position(marker_id):
-    """Returns the (expected) position of a marker in the arena"""
-    #TODO: Is this really necessary with this years game? If so, update to match constants.
-    # if marker_id in WALLS.WALL_MARKER_IDS:
-    #     return WALLS.WALL_MARKER_POSITIONS[marker_id]
-    # elif marker_id in DISTRICTS.MIDDLE_HIGH_RISE_IDS:
-    #     return DISTRICTS.MIDDLE_HIGH_RISES_POSITIONS[marker_id-195]
-    # elif marker_id == DISTRICTS.CENTRAL_HIGH_RISE_ID:
-    #     return DISTRICTS.CENTRAL_HIGH_RISE_POSITION
-    # else:
-    #     return None
+def initialise_RRT_grid(RRT_cell_size):
+    """
+    Creates an occupancy grid for the arena.
+
+    Grid convention:
+      - Returned array 'grid' has shape (rows, cols) where rows == cols == N.
+      - grid[row, col] == 1 -> blocked; 0 -> free.
+      - row index 0 corresponds to the top wall (y = +ARENA.HALF_EDGE - cell_size/2).
+      - col index 0 corresponds to the leftmost wall (x = -ARENA_HALF_EDGE + cell_size/2).
+      - x increases to the right (cols), y increases upward in world coords.
+
+    """
+
+    side_length = ARENA.ARENA_HALF_EDGE * 2
+    num_cells = int(np.ceil(side_length / RRT_cell_size))
+
+    x_centers = (-ARENA.ARENA_HALF_EDGE) + (np.arange(num_cells) + 0.5) * RRT_cell_size
+    y_centers = (ARENA.ARENA_HALF_EDGE) - (np.arange(num_cells) + 0.5) * RRT_cell_size
+
+    grid = np.zeros((num_cells, num_cells), dtype=int)
+    XX, YY = np.meshgrid(x_centers, y_centers)
+
+    # TODO: will the restriction mean that the robot may want to ride along edge of centre?
+    # --> Inflate restrictions to add leeway
+    central_area_mask = (np.abs(XX) <= (CENTRE.LENGTH / 2)) & (np.abs(YY) <= (CENTRE.LENGTH / 2))
+    grid[central_area_mask] = 1
+
+    return grid
+
+def update_RRT_grid(RRT_cell_size, current_grid, current_coordinates, objects):
+    
+    x_centers = (-ARENA.ARENA_HALF_EDGE) + (np.arange(num_cells) + 0.5) * RRT_cell_size
+    y_centers = (ARENA.ARENA_HALF_EDGE) - (np.arange(num_cells) + 0.5) * RRT_cell_size
+    XX, YY = np.meshgrid(x_centers, y_centers)
+    
+    for object in objects.values():
+
+        position = calculate_object_coords(current_coordinates, object.position.distance, object.position.horizontal_angle)
+
+        object_mask = (distance(position, (XX, YY)) <= (ROBOT.ROBOT_HALF_WIDTH / (2**0.5)))
+        current_grid[object_mask] = 1
+
+    return current_grid
+
+
+def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
+    """
+    Converts between coordinates used in the arena, and indices of the 2D Array grid in the RRT algorithm
+    - Depends on whichever is specified, returns the other
+    """
+
+    side_length = ARENA.ARENA_HALF_EDGE * 2
+    num_cells = int(np.ceil(side_length / RRT_cell_size))
+
+    if coordinates is not None:
+        x, y = coordinates
+
+        col = int((x + ARENA.ARENA_HALF_EDGE) // RRT_cell_size)
+        row = int((ARENA.ARENA_HALF_EDGE - y) // RRT_cell_size)
+
+        return row, col
+
+    if indices is not None:
+        row, col = indices
+
+        x = -ARENA.ARENA_HALF_EDGE + (col + 0.5) * RRT_cell_size
+        y =  ARENA.ARENA_HALF_EDGE - (row + 0.5) * RRT_cell_size
+
+        return x, y
+
 
 def dedup_in_place(lst):
     """Turns a list into a set without changing the order of items

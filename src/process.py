@@ -186,6 +186,44 @@ class DumbMove(Process):
     def complete(self):
         self.bot.MotorDriver.power(0)
         return None
+    
+class SmartMove(Process):
+    def __init__(self, bot, target_coordinates):
+        self.bot = bot
+        self.grid = initialise_RRT_grid(RRT_cell_size = RRT.CELL_SIZE)
+        self.target_coordinates = target_coordinates
+        self.current_coordinates = self.bot.position
+        self.next_checkpoint = self.current_coordinates
+
+        self.is_complete = False
+
+    def tick(self):
+
+        self.grid = update_RRT_grid(RRT.CELL_SIZE, current_grid = self.grid, current_coordinates=self.current_coordinates, objects = self.bot.objects)
+        if not np.isnan(self.bot.position).any():
+            self.current_coordinates = self.bot.position
+        else:
+            rotation = np.arctan2(self.next_checkpoint[1] - self.current_coordinates[1], self.next_checkpoint[0] - self.current_coordinates[0])
+            self.current_coordinates = tuple(self.next_checkpoint[0], self.next_checkpoint[1], rotation)
+
+        self.next_checkpoint, motor_power = RRT_path_planning(current_grid=self.grid, current_coordinates=self.current_coordinates, target_coordinates=self.target_coordinates)
+        self.bot.MotorDriver.power(*motor_power)
+        # and wait for some amount of time?
+
+    def done(self):
+        
+        if distance(self.current_coordinates[:-1], self.target_coordinates) <= RRT.ACCEPTANCE_RANGE:
+            self.is_complete = True
+            return True
+        
+        # add additional criteria , e.g. a timeout?
+
+        return False
+    
+    def complete(self):
+        self.bot.MotorDriver.power(0)
+        return self.is_complete
+        
 
 class SimPickPlace(Process):
     def __init__(self, bot, pick=True):
