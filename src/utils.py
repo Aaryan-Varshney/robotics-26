@@ -451,7 +451,7 @@ def update_RRT_grid(RRT_cell_size, current_grid, current_coordinates, objects):
 
         position = calculate_object_coords(current_coordinates, obj.position.distance, obj.position.horizontal_angle)
 
-        object_mask = (distance(position, (XX, YY)) <= (ROBOT.ROBOT_HALF_WIDTH / (2**0.5)))
+        object_mask = (distance(position, (XX, YY)) <= ((ROBOT.ROBOT_HALF_WIDTH * (2**0.5)) / 1000))
         current_grid[object_mask] = 1
 
     return current_grid
