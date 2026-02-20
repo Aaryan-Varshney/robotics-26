@@ -358,20 +358,22 @@ def pose_estimation(markers):
         match marker.id:
             case i if i in range(0, 5):
                 wall_line = (0, 1, -2.2875)
-                theta_wall = np.pi /2
+                theta_wall = -np.pi /2
             case i if i in range(5, 10):
                 wall_line = (1, 0, -2.2875)
-                theta_wall = 0
+                theta_wall = np.pi
             case i if i in range(10, 15):
                 wall_line = (0, 1, 2.2875)
-                theta_wall = -np.pi / 2
+                theta_wall = np.pi / 2
             case i if i in range(15, 20):
                 wall_line = (1, 0, 2.2875)
-                theta_wall = np.pi
+                theta_wall = 0
             case _: continue
 
+        t = theta_wall + psi - alpha
+
         thetas.append(
-            theta_wall + psi - alpha
+            np.arctan2(np.sin(t), np.cos(t))
         )
         
         # Rotate wall line by yaw, to get line parallel to robot, going through marker
