@@ -11,6 +11,8 @@ def calculate_object_coords(robot_coordinates, object_distance, object_angle):
     """Calculates the position of an object using its relative data from the robot, and the
     robot's position"""
 
+    object_distance = object_distance / 1000 # convert to m
+
     x_r, y_r, theta_r = robot_coordinates
 
     theta_object = theta_r - object_angle
@@ -435,14 +437,17 @@ def initialise_RRT_grid(RRT_cell_size):
     return grid
 
 def update_RRT_grid(RRT_cell_size, current_grid, current_coordinates, objects):
+
+    side_length = ARENA.ARENA_HALF_EDGE * 2
+    num_cells = int(np.ceil(side_length / RRT_cell_size))
     
     x_centers = (-ARENA.ARENA_HALF_EDGE) + (np.arange(num_cells) + 0.5) * RRT_cell_size
     y_centers = (ARENA.ARENA_HALF_EDGE) - (np.arange(num_cells) + 0.5) * RRT_cell_size
     XX, YY = np.meshgrid(x_centers, y_centers)
     
-    for object in objects.values():
+    for obj in objects.values():
 
-        position = calculate_object_coords(current_coordinates, object.position.distance, object.position.horizontal_angle)
+        position = calculate_object_coords(current_coordinates, obj.position.distance, obj.position.horizontal_angle)
 
         object_mask = (distance(position, (XX, YY)) <= (ROBOT.ROBOT_HALF_WIDTH / (2**0.5)))
         current_grid[object_mask] = 1
