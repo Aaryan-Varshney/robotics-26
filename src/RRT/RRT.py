@@ -38,11 +38,12 @@ class RRTStar:
             nearest_node = self.get_nearest_node(self.node_list, rand_node)
             new_node = self.steer(nearest_node, rand_node)
 
-            if self.is_collision_free(new_node):
-                neighbours = self.find_neighbours(new_node)
+            neighbours = self.find_neighbours(new_node)
+            if neighbours:
                 new_node = self.choose_parent(neighbours, nearest_node, new_node)
                 self.node_list.append(new_node)
                 self.rewire(new_node, neighbours)
+            else: continue
 
             if self.reached_goal(new_node):
                 self.path = self.generate_final_path(new_node)
@@ -72,10 +73,56 @@ class RRTStar:
 
         return new_node
     
-    def is_collision_free(self, node):
-        """Check if the node is collision free with respect to obstacles"""
-        # TODO: Complete
-        return 
+    def is_collision_free(self, node1, node2):
+        """Check if the path between nodes is collision free with respect to obstacles"""
+        m1, n1 = node1.m, node1.n
+        m2, n2 = node2.m, node2.n
+
+        dm = m2 - m1
+        dn = n2 - n1
+
+        # direction of step
+        step_m = 1 if dm > 0 else -1 if dm < 0 else 0
+        step_n = 1 if dn > 0 else -1 if dn < 0 else 0
+
+        m, n = m1, n1
+        if self.grid[m, n]: # = 1 -> obstacle
+            return False
+        
+        if dm != 0:
+            next_m_boundary = m + 0.5 * step_m
+            t_max_m = (next_m_boundary - m1) / dm
+            t_delta_m = abs(1 / dm)
+        else:
+            t_max_m = float('inf')
+            t_delta_m = float('inf')
+
+        if dn != 0:
+            next_n_boundary = n + 0.5 * step_n
+            t_max_n = (next_n_boundary - n1) / dn
+            t_delta_n = abs(1 / dn)
+        else:
+            t_max_n = float('inf')
+            t_delta_n = float('inf')
+
+        while (m, n) != (m2, n2):
+            if t_max_m < t_max_n:
+                m += step_m
+                t_max_m += t_delta_m
+            elif t_max_m > t_max_n:
+                n += step_n
+                t_max_n += t_delta_n
+            else:
+                m += step_m
+                t_max_m += t_delta_m
+                n += step_n
+                t_max_n += t_delta_n
+
+            
+            if self.grid[m, n]: # = 1 -> obstacle
+                return False
+
+        return True  
     
     def find_neighbours(self, new_node):
         """Find nearby nodes within the search radius"""
