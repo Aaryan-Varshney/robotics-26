@@ -166,25 +166,37 @@ class Drop(Process):
     pass
 
 class DumbMove(Process):
-    def __init__(self, bot, time):
+    def __init__(self, bot, dist=None, theta=None):
+        # dist in m, theta in radians, positive for right, negative for left
+        # removed time parameter - re-introduce if necessary but I doubt it
         self.bot = bot
-        self.drive_time = abs(time)
+        self.dist = dist
+        self.theta = theta
         self.start_time = self.bot.bot.time()
         
-        self.bot.MotorDriver.power(0.30 * (time / abs(time)))
-        
     def tick(self):
-        pass
+        if self.theta is not None:
+            self.theta = (self.theta + np.pi) % (2*np.pi) - np.pi # wraps to (-pi, pi] if it isn't already
+            multiplier = 1 if self.dtheta > 0 else -1 # 1 for turning right, -1 for turning left
+            turn_time = calculate_turn_time(self.theta)
+            if not turn_time:
+                turn_time=0
+            self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT, multiplier * -MOTORS.MOTOR_CONSTANT)
+            self.bot.bot.sleep(turn_time)
+        
+        if self.dist is not None:
+            multiplier = 1 if self.dist > 0 else -1 # determines forward or backwards
+            drive_time = calculate_drive_time(abs(self.dist)) # power not build, could remove power built thing from the util functions
+            if not drive_time:
+                drive_time = 0
+            self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT)
     
     def done(self):
-        if self.bot.bot.time() - self.start_time >= self.drive_time:
-            return True
-        else:
-            return False
-        # return bool((self.bot.bot.time() - self.start_time) <= self.drive_time)
+        True
     
     def complete(self):
         self.bot.MotorDriver.power(0)
+        self.bot.bot.sleep(0.5)
         return None
     
 class SmartMove(Process):
