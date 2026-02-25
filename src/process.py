@@ -257,6 +257,30 @@ class SimPickPlace(Process):
     def complete(self):
         return True
 
+class MoveUltrasound(Process):
+    def __init__(self, bot, dist):
+        # TODO define a constant for the stopping distance to pick a sample
+        self.bot = bot
+        self.stopping_dist = dist
+        self.log = []
+        self.complete_ret = False # TODO See if this is required
+        
+    def tick(self):
+        self.bot.MotorDriver.power(MOTORS.ULTRASOUND_MOTOR_CONSTANT)
+    
+    def done(self):
+        dist = self.bot.UltrasoundDriver.read()
+        self.log.append(dist)
+        
+        if dist <= self.stopping_dist and dist != 0:
+            return True
+        # add other if statements as required to return True
+        return False
+    
+    def complete(self):
+        self.bot.MotorDriver.power(0)
+        self.bot.bot.sleep(0.5)
+        return None # TODO check the return on this and dumbmove in complete
 
 class TestProcess(Process):
     
