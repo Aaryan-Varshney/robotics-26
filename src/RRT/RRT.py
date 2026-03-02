@@ -15,7 +15,7 @@ class Node:
 # RRT* algorithm
 class RRTStar:
 
-    def __init__(self, start, goal, grid, step_size, max_iterations, acceptance_range, search_radius, goal_sample_rate):
+    def __init__(self, start, goal, grid, step_size, max_iterations, acceptance_range, search_radius, goal_sample_rate, RRT_cell_size):
         self.start = Node(start[0], start[1])
         self.goal = Node(goal[0], goal[1])
         self.grid = grid
@@ -25,6 +25,7 @@ class RRTStar:
         self.goal_region_radius = acceptance_range
         self.search_radius = search_radius
         self.goal_sample_rate = goal_sample_rate
+        self.RRT_cell_size = RRT_cell_size
 
         self.path = None
         self.goal_reached = False
@@ -124,6 +125,28 @@ class RRTStar:
 
         return True  
     
+    def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
+        """
+        Converts between coordinates used in the arena, and indices of the 2D Array grid in the RRT algorithm
+        - Depends on whichever is specified, returns the other
+        """
+        
+        if coordinates is not None:
+            x, y = coordinates
+
+            col = int((x + ARENA.ARENA_HALF_EDGE) // RRT_cell_size)
+            row = int((ARENA.ARENA_HALF_EDGE - y) // RRT_cell_size)
+
+            return row, col
+
+        if indices is not None:
+            row, col = indices
+
+            x = -ARENA.ARENA_HALF_EDGE + (col + 0.5) * RRT_cell_size
+            y =  ARENA.ARENA_HALF_EDGE - (row + 0.5) * RRT_cell_size
+
+            return x, y
+    
     def find_neighbours(self, new_node):
         """Find nearby nodes within the search radius"""
         return [
@@ -176,3 +199,8 @@ class RRTStar:
             path.append([node.m, node.n])
             node = node.parent
         return path[::-1] # reverses
+    
+class ARENA:
+    
+    ARENA_HALF_EDGE = 2.2875 # m
+    """Half the length of the arena"""

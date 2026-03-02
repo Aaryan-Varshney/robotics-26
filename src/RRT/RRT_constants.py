@@ -95,7 +95,7 @@ def update_RRT_grid(RRT_cell_size, current_grid, current_coordinates, objects):
     y_centers = (ARENA.ARENA_HALF_EDGE) - (np.arange(num_cells) + 0.5) * RRT_cell_size
     XX, YY = np.meshgrid(x_centers, y_centers)
     
-    for obj in objects.values():
+    for obj in objects:#.values():
 
         position = calculate_object_coords(current_coordinates, obj.position.distance, obj.position.horizontal_angle)
 
@@ -129,3 +129,14 @@ def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
 
         return x, y
     
+class Position:
+    def __init__(self, distance, angle):
+        self.distance = distance
+        self.horizontal_angle = angle
+
+class obj:
+    def __init__(self, distance, angle):
+        self.position = Position(distance, angle)
+
+#e.g.
+objects = [obj(0.5, 1), obj(0.6, 3.14/2)]
