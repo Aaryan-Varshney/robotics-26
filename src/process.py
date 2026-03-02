@@ -53,7 +53,6 @@ class Move(Process):
             self.seen_once = True
 
             motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance)#-self.separation)
-            print("MOTOR POWER VALUE:", *motor_power)
             self.bot.MotorDriver.power(*motor_power)
             
         else:
@@ -79,7 +78,7 @@ class Move(Process):
             
         else:
 
-            if (self.seen_once == False and self.missing_iterations >= 10) or (self.missing_iterations >= 20):
+            if (self.seen_once == False and self.missing_iterations >= 1) or (self.missing_iterations >= 2):
                 return True
             
         return False

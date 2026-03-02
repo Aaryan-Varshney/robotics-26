@@ -36,12 +36,12 @@ class MotorDriver:
 
         # (Better?) Alternative to Build Motor Power - Right now have it such that if the change in power is too drastic, then it will adjust the new power for a more gradual change
         #      - UNLESS new power is 0, in which case it will immediately stop the motor.
-        if (left != 0) and (abs(left - self.left_power) > MOTORS.MAX_POWER_CHANGE):
-            right = (right / left) * (self.left_power + sign(left - self.left_power)*MOTORS.MAX_POWER_CHANGE)
-            left = self.left_power + sign(left - self.left_power)*MOTORS.MAX_POWER_CHANGE
-        if (right != 0) and (abs(right - self.right_power) > MOTORS.MAX_POWER_CHANGE):
-            left = (left / right) * (self.right_power + sign(right - self.right_power)*MOTORS.MAX_POWER_CHANGE)
-            right = self.right_power + sign(right - self.right_power)*MOTORS.MAX_POWER_CHANGE
+        # if (left != 0) and (abs(left - self.left_power) > MOTORS.MAX_POWER_CHANGE):
+        #     right = (right / left) * (self.left_power + sign(left - self.left_power)*MOTORS.MAX_POWER_CHANGE)
+        #     left = self.left_power + sign(left - self.left_power)*MOTORS.MAX_POWER_CHANGE
+        # if (right != 0) and (abs(right - self.right_power) > MOTORS.MAX_POWER_CHANGE):
+        #     left = (left / right) * (self.right_power + sign(right - self.right_power)*MOTORS.MAX_POWER_CHANGE)
+        #     right = self.right_power + sign(right - self.right_power)*MOTORS.MAX_POWER_CHANGE
 
         print("updated MOTOR POWER VALUE:", left, right)
 

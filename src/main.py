@@ -46,24 +46,8 @@ class LeBotJames:
         """Generates the processes to run"""
         #TODO: Complete Function (perhaps have different stragies that we can choose from?)
 
-        yield process.Move(self, marker_id=119, separation=400)
-        print("DONE MOVE")
-        self.bot.sleep(1)        
-        yield process.DumbMove(self, time=1)
-        print("DONE DUMB MOVE")
-        self.bot.sleep(1)    
-        yield process.SimPickPlace(self, pick=True)
-        print("DONE PICK UP")
-        self.bot.sleep(1)
-        yield process.DumbMove(self, time=-2.5)
-        self.bot.sleep(1)
+        yield process.Move(self, marker_id=119, separation=1300) # TODO: CHANGE MARKER ID FOR TESTING
 
-        yield process.FindMarker(self, [18, 19])
-        print("FOUND:", self.complete_ret)
-        self.bot.sleep(1)
-        yield process.Move(self, marker_id=self.complete_ret, separation=600)
-        self.bot.sleep(1)
-        yield process.SimPickPlace(self, pick=False)
 
     def update_objects(self):
         """Update objects the robot can see"""
