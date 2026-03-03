@@ -50,10 +50,10 @@ class MOTORS:
     MAX_POWER_CHANGE = 0.25
 
     LINEAR_VELOCITY = 0.625 # m/s
-    """Linear velocity of the robot when power in both motors is 0.75"""
+    """Linear velocity of the robot when power in both motors is 0.50 (MOTOR_CONSTANT)"""
 
-    LINEAR_ACCELERATION = 0.5 # m/s^2
-    LINEAR_DECELERATION = 0.5 # m/s^2
+    LINEAR_ACCELERATION = 1.25 # m/s^2
+    LINEAR_DECELERATION = 1.25 # m/s^2
     """Linear acceleration/deceleration of the robot"""
 
     # ANGULAR_VELOCITY = 10 * np.pi /9.5 # rad/s

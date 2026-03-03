@@ -1,43 +1,26 @@
-from sr.robot3 import OUT_H0, SERVO, INPUT, OUTPUT
-
-# class ServoDriver:
-#         def __init__(self, bot):
-#             self.bot = bot
-#             self.bot.power_board.outputs[OUT_H0].is_enabled = False
-#             self.bot.servo_board.servos[0].position = 0
-#             self.bot.servo_board.servos[0].position = -1
-#             self.suction_arm_centre_height = 555 # mm
-#             self.suction_arm_unit_constant = 400 # mm per unit position
-
-#         def set_arm_height(self, height):
-#             """Takes in the height of the bottom of the suction cup in mm"""
-#             position = (height - self.suction_arm_centre_height) / self.suction_arm_unit_constant
-#             if abs(position) > 1:
-#                 position = 1 if position > 0 else -1
-#             print("Position", position)
-#             print("Suction arm position", position)
-#             self.bot.servo_board.servos[0].position = position
-
-#         def set_suction(self, suction:bool):
-#             """Takes in boolean to turn on or off the suction"""
-#             self.bot.power_board.outputs[OUT_H0].is_enabled = suction
-
-
-"""
-Hopefully this is all that we need to call from our python code, and the arduino will handle the rest with its functions
-robot.arduino.command("O")  # open
-robot.arduino.command("C")  # close
-INSHALLAH THESE WORK ONG
-"""
-
 class ServoDriver:
     def __init__(self, bot):
+        """
+        Initialises the ServoDriver. The state 0 means the arm is down, and state 1 means the arm is up.
+        Need to fiddle with the power and time values to find the correct combinations - currently guesses.
+        """
         self.bot = bot
-        self.arduino = bot.arduino
-        # Add the serial code of the arduino board if required to attribute above
-        self.arduino.pins[2].mode=INPUT
+        self.arm_motor_board = bot.motor_boards['SR0KG17'] # TODO fill in the correct motor board name
+        self.arm_motor = self.arm_motor_board[0]
+        self.state = 0
+    
+    def open(self):
+        if self.state != 1:    
+            arm_open_speed = 0.4
+            arm_open_time = 0.3
+            self.arm_motor.power = arm_open_speed
+            self.bot.bot.sleep(arm_open_time)
+            self.state = 1
         
-    def close_arm(self):
-        self.arduino.command('C')
-    def open_arm(self):
-        self.arduino.command('O')   
+    def close(self):
+        if self.state != 0:
+            arm_close_speed = -0.4
+            arm_close_time = 0.3
+            self.arm_motor.power = arm_close_speed
+            self.bot.bot.sleep(arm_close_time)
+            self.state = 0

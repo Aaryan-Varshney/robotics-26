@@ -59,30 +59,6 @@ def calculate_angle_to_coord(target_coords, position_vector):
     """
     return alpha
 
-# def power_sigmoid(distance : float) -> float:
-#     """
-#     Calculates the power to apply to the motors to drive the robot towards a target.
-#     Args:
-#         distance (float): The distance to the target.
-#     Returns:
-#         float: The power to apply to the motors.
-#     """
-        
-#     #TODO: Complete
-#     return 0
-
-# def angle_sigmoid(angle: float)-> tuple[float, float]:
-#     """
-#     Calculates the power to apply to the motors to turn the robot towards a target.
-#     Args:
-#         angle (float): The angle to turn by.
-#     Returns:
-#         tuple: A tuple containing the power to apply to the left and right motors.
-#     """
-
-#     #TODO: Complete
-#     return 0, 0 # Left & Right Power
-
 def power_function(distance : float)-> float:
     """
     Calculates the power to apply to the motors to drive the robot towards a target.
@@ -194,21 +170,6 @@ def calculate_drive_time(distance : float, power_built : bool = False):
         t_total = t_accel + t_constant + t_decel
 
     return t_total
-
-# def calculate_turn_time(theta : float):
-#     """
-#     Calculates the time it takes to turn a certain angle
-#     Parameters:
-#         - theta : angle to turn to (radians)
-#     Returns:
-#         - time : time to turn the angle (s)    
-#     """
-#     #TODO: Complete
-#     return 0
-
-# def calculate_drive_time(distance : float, power_built : bool = False):
-#     #TODO: Complete
-#     return 0
 
 def robust_mean(data: np.array):
     """Calculate mean values from a set of data points, using the median absolute deviation to discard outliers."""
@@ -409,7 +370,6 @@ def pose_estimation(markers):
 
     return (x, y, theta)
 
-
 def initialise_RRT_grid(RRT_cell_size):
     """
     Creates an occupancy grid for the arena.
@@ -457,7 +417,6 @@ def update_RRT_grid(RRT_cell_size, current_grid, current_coordinates, objects):
 
     return current_grid
 
-
 def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
     """
     Converts between coordinates used in the arena, and indices of the 2D Array grid in the RRT algorithm
@@ -482,17 +441,3 @@ def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
         y =  ARENA.ARENA_HALF_EDGE - (row + 0.5) * RRT_cell_size
 
         return x, y
-
-
-def dedup_in_place(lst):
-    """Turns a list into a set without changing the order of items
-    Used so far only in MarkerIDS process"""
-    seen = set()
-    i = 0
-    while i < len(lst):
-        if lst[i] in seen:
-            del lst[i]
-        else:
-            seen.add(lst[i])
-            i += 1
-    return lst

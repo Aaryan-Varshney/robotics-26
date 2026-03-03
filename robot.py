@@ -14,7 +14,7 @@ from src.main import LeBotJames
 
 def main():
 
-    bot = initialise()
+    bot = ChalkToss()
 
     error_count = 0
     while True:
@@ -30,13 +30,15 @@ def main():
 
             if error_count >= 50:
                 print("STATUS >> Exceeded error threshold, restarting")
-                bot = initialise()
+                bot = ChalkToss()
 
         else:
             # reset count if no error
             error_count = 0
 
-def initialise(existing = None):
+def ChalkToss(existing = None):
+    # Called it ChalkToss to pay homage to the GOAT LeBron James' iconic pre-match ritual of tossing chalf into the air (and also because it sounds cool ngl)
+    # Above comment is written by copilot btw
 
     bot = LeBotJames(existing)
 

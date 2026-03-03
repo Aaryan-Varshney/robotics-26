@@ -140,7 +140,6 @@ class Align(Process):
         self.bot.MotorDriver.power(0)
         return self.completed
 
-
 class FindMarker(Process):
     def __init__(self, bot, marker_ids):
         self.bot = bot
@@ -165,7 +164,6 @@ class FindMarker(Process):
         self.bot.MotorDriver.power(0)
         return self.complete_ret
             
-
 class Pick(Process):
     pass
 
@@ -244,7 +242,6 @@ class SmartMove(Process):
         self.bot.MotorDriver.power(0)
         return self.is_complete
         
-
 class SimPickPlace(Process):
     def __init__(self, bot, pick=True):
         self.bot = bot
