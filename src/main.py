@@ -46,8 +46,10 @@ class LeBotJames:
         """Generates the processes to run"""
         #TODO: Complete Function (perhaps have different stragies that we can choose from?)
 
-        yield process.Move(self, marker_id=119, separation=1300) # TODO: CHANGE MARKER ID FOR TESTING
-
+        print("NEW PRINT STATEMENT")
+        # yield process.Move(self, marker_id=141, separation=1200) # TODO: CHANGE MARKER ID FOR TESTING
+        # yield process.Align(self, marker_id=141)
+        yield process.DumbMove(self, dist=3000)
 
     def update_objects(self):
         """Update objects the robot can see"""

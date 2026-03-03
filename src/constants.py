@@ -15,7 +15,7 @@ ANGLE_STUCKNESS_THRESHOLD = 0.05 # rad
 """Constants for camera"""
 class CAMERA:
     
-    ACCEPTANCE_RANGE = 0.05
+    ACCEPTANCE_RANGE = 0.1 # rad
     """Angle in radians which is considered to be straight ahead"""
 
     CAMERA_HEIGHT = 280 # mm
@@ -49,7 +49,7 @@ class MOTORS:
 
     MAX_POWER_CHANGE = 0.25
 
-    LINEAR_VELOCITY = 0.775 # m/s
+    LINEAR_VELOCITY = 0.625 # m/s
     """Linear velocity of the robot when power in both motors is 0.75"""
 
     LINEAR_ACCELERATION = 0.5 # m/s^2

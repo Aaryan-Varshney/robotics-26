@@ -49,18 +49,22 @@ class Move(Process):
         self.target = self.bot.objects.get(self.marker_id, None)
 
         if self.target:
+            print("CAN SEE TARGET")
             self.missing_iterations = 0
             self.seen_once = True
 
-            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance)#-self.separation)
+            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance - self.separation)
             self.bot.MotorDriver.power(*motor_power)
             
         else:
+            print("!!! CANNOT SEE TARGET !!!")
             self.missing_iterations += 1
 
     def done(self):
 
-        print("IN MOVE DONE, VALUE HORIZONTAL ANGLE:", self.target.position.horizontal_angle, ". VALUE Distance:", self.target.position.distance)
+        if self.target:
+            print("IN MOVE DONE, VALUE HORIZONTAL ANGLE:", self.target.position.horizontal_angle, ". VALUE Distance:", self.target.position.distance)
+        print("Missing iterations:", self.missing_iterations)
         
         if self.missing_iterations == 0:
 
@@ -105,8 +109,12 @@ class Align(Process):
             self.missing_iterations = 0
             self.seen_once = True
 
-            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=0)
-            motor_power = tuple(map(lambda x: 2.5*x, motor_power))
+            constant_power = 0.05
+            if self.target.position.horizontal_angle > 0:
+                motor_power = (constant_power, -constant_power)
+            else:
+                motor_power = (-constant_power, constant_power)
+            
             self.bot.MotorDriver.power(*motor_power)
             
         else:
@@ -189,6 +197,7 @@ class DumbMove(Process):
             if not drive_time:
                 drive_time = 0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT)
+            self.bot.bot.sleep(drive_time)
     
     def done(self):
         True
