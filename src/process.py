@@ -171,15 +171,17 @@ class Drop(Process):
     pass
 
 class DumbMove(Process):
-    def __init__(self, bot, dist=None, theta=None):
+    def __init__(self, bot, dist=None, theta=None, time=None):
         # dist in m, theta in radians, positive for right, negative for left
         # removed time parameter - re-introduce if necessary but I doubt it
         self.bot = bot
         self.dist = dist
         self.theta = theta
-        self.start_time = self.bot.bot.time()
+        self.time = time
         
     def tick(self):
+        start_time = self.bot.bot.time()
+        
         if self.theta is not None:
             self.theta = (self.theta + np.pi) % (2*np.pi) - np.pi # wraps to (-pi, pi] if it isn't already
             multiplier = 1 if self.dtheta > 0 else -1 # 1 for turning right, -1 for turning left
@@ -187,7 +189,9 @@ class DumbMove(Process):
             if not turn_time:
                 turn_time=0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT, multiplier * -MOTORS.MOTOR_CONSTANT)
-            self.bot.bot.sleep(turn_time)
+            while self.bot.bot.time() - start_time < turn_time:
+                pass
+            # self.bot.bot.sleep(turn_time)
         
         if self.dist is not None:
             multiplier = 1 if self.dist > 0 else -1 # determines forward or backwards
@@ -195,10 +199,18 @@ class DumbMove(Process):
             if not drive_time:
                 drive_time = 0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT)
-            self.bot.bot.sleep(drive_time)
-    
+            while self.bot.bot.time() - start_time < drive_time:
+                pass
+            # self.bot.bot.sleep(drive_time)
+
+        if self.time is not None:
+            self.bot.MotorDriver.power(MOTORS.MOTOR_CONSTANT)
+            while self.bot.bot.time() - start_time < self.time:
+                pass
+            # self.bot.bot.sleep(self.time)
+            
     def done(self):
-        True
+        return True
     
     def complete(self):
         self.bot.MotorDriver.power(0)

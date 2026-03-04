@@ -1,0 +1,5 @@
+import sys
+sys.path.insert(0, r"C:\Coding\sr-26\robot-sim-26")
+from robot import *
+
+# Links the 

@@ -49,7 +49,7 @@ class LeBotJames:
         print("NEW PRINT STATEMENT")
         # yield process.Move(self, marker_id=141, separation=1200) # TODO: CHANGE MARKER ID FOR TESTING
         # yield process.Align(self, marker_id=141)
-        yield process.DumbMove(self, dist=3000)
+        yield process.DumbMove(self, dist=1500)
 
     def update_objects(self):
         """Update objects the robot can see"""
