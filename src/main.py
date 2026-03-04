@@ -46,10 +46,15 @@ class LeBotJames:
         """Generates the processes to run"""
         #TODO: Complete Function (perhaps have different stragies that we can choose from?)
 
-        print("NEW PRINT STATEMENT")
-        # yield process.Move(self, marker_id=141, separation=1200) # TODO: CHANGE MARKER ID FOR TESTING
-        # yield process.Align(self, marker_id=141)
-        yield process.DumbMove(self, dist=1500)
+        # yield process.FindMarker(self, marker_ids=[141])
+        # self.bot.sleep(1)
+        # yield process.Align(self, marker_id=self.complete_ret)
+        # self.bot.sleep(1)
+        yield process.Move(self, marker_id=141, separation=1300)
+        self.bot.sleep(1)
+        yield process.DumbMove(self, dist=1000)
+
+
 
     def update_objects(self):
         """Update objects the robot can see"""
@@ -70,7 +75,7 @@ class LeBotJames:
     def tick(self):
         """Called every tick"""
 
-        self.update_objects()
+        #self.update_objects() #TODO: Getting StopIteration errors
         self.stuck = self.is_stuck()
 
         if self.stuck:

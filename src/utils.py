@@ -86,8 +86,7 @@ def angle_function(angle: float)-> tuple[float, float]:
         tuple: A tuple containing the power to apply to the left and right motors.
     """
     a = MOTORS.MAX_ANGLE_POWER
-    b = MOTORS.MAX_ANGLE_POWER_ANGLE
-    b = 0.42
+    b = MOTORS.MAX_ANGLE
     c = 0.4 # Controls how quickly function approaches 0, if this number is higher, a smaller angle returns a higher power
 
     f = lambda x: (a / (b**3 + b*c)) * (x**3 + c*x)

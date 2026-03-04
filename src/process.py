@@ -109,7 +109,7 @@ class Align(Process):
             self.missing_iterations = 0
             self.seen_once = True
 
-            constant_power = 0.05
+            constant_power = 0.15
             if self.target.position.horizontal_angle > 0:
                 motor_power = (constant_power, -constant_power)
             else:
@@ -126,6 +126,7 @@ class Align(Process):
 
             if abs(self.target.position.horizontal_angle) <= CAMERA.ACCEPTANCE_RANGE: # TODO : Is this criteria too harsh (in order to choose whether to factor in horizontal angle)
                 self.completed = True
+                print("ALIGNED")
                 return True
             
         else:
@@ -141,14 +142,20 @@ class Align(Process):
         return self.completed
 
 class FindMarker(Process):
+    # TODO: ESSENTIALLY USELESS WHILE CAMERA IS SO HIGH -> CAN'T SEE
     def __init__(self, bot, marker_ids):
         self.bot = bot
         self.marker_ids = marker_ids
         self.complete_ret = None
+
+        # TODO: maybe check bot position to see which way to rotate (to avoid wall)
         
-        self.bot.MotorDriver.power(0.3, -0.3)
+        self.bot.MotorDriver.power(0.15, -0.15) # TODO: These values (and in align work well on Hinton carpets -> test on comp material)
         
     def tick(self):
+
+        # TODO: Time 1 revolution (at power), if bot does 1 revolution, spin again at a smaller power, else give up
+
         pass
         
     def done(self):
