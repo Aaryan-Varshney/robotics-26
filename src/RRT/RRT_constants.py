@@ -140,3 +140,36 @@ class obj:
 
 #e.g.
 objects = [obj(0.5, 1), obj(0.6, 3.14/2)]
+
+
+""" TABLE OF VARIABLES:
+
+IN TERMS OF INDICES:
+- Node.m / Node.n: row/col index of a node in the RRT grid
+- Self.start / self.goal: row/col index of start/goal node in RRT grid
+- self.length: number of rows/columns in the RRT grid (square grid)
+
+
+
+IN TERMS OF COORDINATES:
+- Self.step_size: how far the tree extends towards a random sample each iteration, in metres
+- self.goal_region_radius: radius of 'target zone' around target coordinates, in metres
+- self.search_radius: radius around a node to search for nearby nodes to connect to, in metres
+- self.RRT_cell_size: size of blocks to split RRT grid into, in metres
+- Node.cost: cost to reach a node from the start node, in metres (distance along the path)
+
+
+TODO:
+- In init, self.start / goal puts coordinates into node -> need to convert to indices 
+- In steer, uses step_size with indices -> need to convert to coordinates, then back to indices
+- In find_neighbours, uses search_radius with indices -> need to convert to coordinates, then back to indices
+- In choose parent, uses cost with indices -> need to convert to coordinates, then back to indices
+    - Does the same thing in rewire
+- In reached_goal, uses goal_region_radius with indices -> need to convert to coordinates, then back to indices
+
+- Function to convert distance of indices to distance in metres, and vice versa? -> for calculating cost
+    - Or, working out the coordinates of the two nodes, then calculating distance
+- Test convert_RRT function
+- Test obstacle function
+- Use debugger to test path planning
+"""

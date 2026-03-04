@@ -49,7 +49,9 @@ class RRTStar:
             if self.reached_goal(new_node):
                 self.path = self.generate_final_path(new_node)
                 self.goal_reached = True
-                return
+                return True
+
+        return False
             
     # Helper Functions
 
