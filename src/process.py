@@ -178,7 +178,13 @@ class Drop(Process):
     pass
 
 class DumbMove(Process):
-    def __init__(self, bot, dist=None, theta=None, time=None):
+    def __init__(self, bot, theta=None, dist=None, time=None):
+        """
+        Can specify angle, distance and time to drive
+        Theta in rad, dist in millimetres, time in seconds
+        Positive theta means turn right, negative means turn left
+        If more than 1 are specified, they are executed in the order of theta, dist, time
+        """
         # dist in m, theta in radians, positive for right, negative for left
         # removed time parameter - re-introduce if necessary but I doubt it
         self.bot = bot
@@ -197,9 +203,10 @@ class DumbMove(Process):
                 turn_time=0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT, multiplier * -MOTORS.MOTOR_CONSTANT)
             while self.bot.bot.time() - start_time < turn_time:
-                pass
-            # self.bot.bot.sleep(turn_time)
-        
+                self.bot.update_obects()
+                self.bot.sleep(0.05)
+                # Sleep just to stop any issues regarding too many things going on
+
         if self.dist is not None:
             multiplier = 1 if self.dist > 0 else -1 # determines forward or backwards
             drive_time = calculate_drive_time(abs(self.dist)) # power not build, could remove power built thing from the util functions
@@ -207,21 +214,24 @@ class DumbMove(Process):
                 drive_time = 0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT)
             while self.bot.bot.time() - start_time < drive_time:
-                pass
-            # self.bot.bot.sleep(drive_time)
+                self.bot.update_objects()
+                self.bot.sleep(0.05)
+                # Sleep just to stop any issues regarding too many things going on
 
         if self.time is not None:
+            time = abs(time)
             self.bot.MotorDriver.power(MOTORS.MOTOR_CONSTANT)
             while self.bot.bot.time() - start_time < self.time:
-                pass
-            # self.bot.bot.sleep(self.time)
+                self.bot.update_objects()
+                self.bot.sleep(0.05)
+                # Sleep just to stop any issues regarding too many things going on
             
     def done(self):
         return True
     
     def complete(self):
         self.bot.MotorDriver.power(0)
-        self.bot.bot.sleep(0.5)
+        self.bot.bot.sleep(0.25)
         return None
     
 class SmartMove(Process):

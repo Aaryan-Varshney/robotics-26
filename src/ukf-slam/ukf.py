@@ -1,28 +1,34 @@
+from __future__ import annotations
+from dataclasses import dataclass
+from typing import Callable, List, Tuple
 import numpy as np
-from sr.robot3 import *
+
 from kf_utils import *
 
+# ============================================================
+# UKF Core
+# ============================================================
+
 class UKF:
-    def __init__(self, alpha: float = 1e-3, beta: float = 2.0, kappa: float = 0.0):
-        """
-        alpha : spread scaling parameter, controls how for the sigma points are placed from the mean
-        beta : distribution shape parameter, encodes prior knowledge about the distribution (2 means gaussian)
-        kappa : secondary scaling parameter, adjusts how sigma points are spaced relative to dimension n
-        """
-        self.alpha = alpha
-        self.beta = beta
-        self.kappa = kappa
+    """
+    Unscented Kalman Filter core utilities.
+    """
+
+    def __init__(self, alpha: float = 1e-2, beta: float = 2.0, kappa: float = 0.0):
+        self.alpha = float(alpha)
+        self.beta = float(beta)
+        self.kappa = float(kappa)
 
     def sigma_points(self, x: np.ndarray, P: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
-        Returns sigma points X (2n+1, n) and weights Wm, Wc.
-        x : state mean vector, represents best estimate of:
-        position, heading, linear and angular velocities, and all other measureables
-        P : state covariance matrix, represents uncertainty in your state
-        Diagonal entries - variances (how uncertain each variable is)
-        Off-diagonals - correlations (how linked each variable is)
+        Returns:
+            X: (2n+1, n) sigma points
+            Wm: (2n+1,) weights for mean
+            Wc: (2n+1,) weights for covariance
         """
+        x = np.asarray(x, dtype=float).reshape(-1)
         n = x.shape[0]
+
         lam = self.alpha**2 * (n + self.kappa) - n
         c = n + lam
 
@@ -30,20 +36,21 @@ class UKF:
         try:
             S = np.linalg.cholesky(c * P)
         except np.linalg.LinAlgError:
-            # fallback: eigen-jitter
-            Pj = ensure_spd(P, eps=1e-6)
-            S = np.linalg.cholesky(c * Pj)
+            # add more jitter if covariance got numerically ugly
+            S = np.linalg.cholesky(ensure_spd(c * P, eps=1e-6))
 
-        X = np.zeros((2 * n + 1, n))
+        X = np.zeros((2 * n + 1, n), dtype=float)
         X[0] = x
         for i in range(n):
-            X[1 + i] = x + S[:, i]
-            X[1 + n + i] = x - S[:, i]
+            col = S[:, i]
+            X[1 + i] = x + col
+            X[1 + n + i] = x - col
 
-        Wm = np.full(2 * n + 1, 1.0 / (2.0 * c))
-        Wc = np.full(2 * n + 1, 1.0 / (2.0 * c))
+        Wm = np.full(2 * n + 1, 1.0 / (2.0 * c), dtype=float)
+        Wc = np.full(2 * n + 1, 1.0 / (2.0 * c), dtype=float)
         Wm[0] = lam / c
         Wc[0] = lam / c + (1.0 - self.alpha**2 + self.beta)
+
         return X, Wm, Wc
 
     def unscented_mean_cov(
@@ -54,32 +61,29 @@ class UKF:
         angle_indices: List[int],
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
-        Recombine sigma points into mean/cov, using circular mean on angle dims.
+        Compute mean and covariance of sigma points, with circular mean on angle dims.
         """
+        X = np.asarray(X, dtype=float)
+        Wm = np.asarray(Wm, dtype=float).reshape(-1)
+        Wc = np.asarray(Wc, dtype=float).reshape(-1)
         n = X.shape[1]
-        x = np.zeros(n)
 
-        # linear dims mean
-        all_idx = set(range(n))
-        ang_idx = set(angle_indices)
-        lin_idx = sorted(list(all_idx - ang_idx))
+        x_mean = np.zeros(n, dtype=float)
+        ang = set(angle_indices)
+        lin_idx = [i for i in range(n) if i not in ang]
 
         if lin_idx:
-            x[lin_idx] = np.sum(X[:, lin_idx] * Wm[:, None], axis=0)
+            x_mean[lin_idx] = np.sum(X[:, lin_idx] * Wm[:, None], axis=0)
 
-        # angular dims mean
         for j in angle_indices:
-            x[j] = angle_mean(X[:, j], Wm)
+            x_mean[j] = angle_mean(X[:, j], Wm)
 
-        # covariance
-        P = np.zeros((n, n))
+        P = np.zeros((n, n), dtype=float)
         for i in range(X.shape[0]):
-            dx = X[i] - x
-            dx = dx.astype(float)
-            dx = wrap_angle_vec(dx, angle_indices)
+            dx = wrap_angle_vec(X[i] - x_mean, angle_indices)
             P += Wc[i] * np.outer(dx, dx)
 
-        return x, ensure_spd(P)
+        return x_mean, ensure_spd(P)
 
     def update(
         self,
@@ -90,50 +94,98 @@ class UKF:
         h: Callable[[np.ndarray], np.ndarray],
         x_angle_indices: List[int],
         z_angle_indices: List[int],
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    ) -> Tuple[np.ndarray, np.ndarray]:
         """
-        UKF measurement update with measurement function h(x).
-        Returns (x_new, P_new, innovation).
+        Generic UKF measurement update.
         """
-        X, Wm, Wc = self.sigma_points(x, P)
-        Zsig = np.array([h(Xi) for Xi in X])  # (2n+1, k)
-        k = Zsig.shape[1]
+        x = np.asarray(x, dtype=float).reshape(-1)
+        P = np.asarray(P, dtype=float)
+        z = np.asarray(z, dtype=float).reshape(-1)
+        R = np.asarray(R, dtype=float)
 
-        # predicted measurement mean (handle angular components)
-        z_pred = np.zeros(k)
-        all_k = set(range(k))
-        ang_k = set(z_angle_indices)
-        lin_k = sorted(list(all_k - ang_k))
-        if lin_k:
-            z_pred[lin_k] = np.sum(Zsig[:, lin_k] * Wm[:, None], axis=0)
+        X, Wm, Wc = self.sigma_points(x, P)
+
+        Zsig = np.array([h(Xi) for Xi in X], dtype=float)  # (2n+1, m)
+        m = Zsig.shape[1]
+
+        if R.shape != (m, m):
+            raise ValueError(f"R must be shape ({m},{m}), got {R.shape}")
+
+        # predicted measurement mean
+        z_pred = np.zeros(m, dtype=float)
+        angz = set(z_angle_indices)
+        linz = [i for i in range(m) if i not in angz]
+        if linz:
+            z_pred[linz] = np.sum(Zsig[:, linz] * Wm[:, None], axis=0)
         for j in z_angle_indices:
             z_pred[j] = angle_mean(Zsig[:, j], Wm)
 
-        # innovation covariance S, cross-cov Pxz
-        S = np.zeros((k, k))
-        Pxz = np.zeros((x.shape[0], k))
+        # innovation covariance S and cross covariance Pxz
+        S = np.zeros((m, m), dtype=float)
+        Pxz = np.zeros((x.shape[0], m), dtype=float)
+
         for i in range(Zsig.shape[0]):
-            dz = Zsig[i] - z_pred
-            dz = wrap_angle_vec(dz, z_angle_indices)
-
-            dx = X[i] - x
-            dx = wrap_angle_vec(dx, x_angle_indices)
-
+            dz = wrap_angle_vec(Zsig[i] - z_pred, z_angle_indices)
+            dx = wrap_angle_vec(X[i] - x, x_angle_indices)
             S += Wc[i] * np.outer(dz, dz)
             Pxz += Wc[i] * np.outer(dx, dz)
 
         S = ensure_spd(S + R)
-
-        # Kalman gain
         K = Pxz @ np.linalg.inv(S)
 
-        innovation = z - z_pred
-        innovation = wrap_angle_vec(innovation, z_angle_indices)
-
+        innovation = wrap_angle_vec(z - z_pred, z_angle_indices)
         x_new = x + K @ innovation
+        P_new = ensure_spd(P - K @ S @ K.T)
+
         x_new = wrap_angle_vec(x_new, x_angle_indices)
+        return x_new, P_new
 
-        P_new = P - K @ S @ K.T
-        P_new = ensure_spd(P_new)
+# ============================================================
+# Localiser configuration / observations
+# ============================================================
 
-        return x_new, P_new, innovation
+@dataclass
+class LocaliserConfig:
+    # UKF parameters (good defaults for robotics)
+    alpha: float = 1e-2
+    beta: float = 2.0
+    kappa: float = 0.0
+
+    # Process noise standard deviations (per tick, roughly)
+    # Tune these! Start conservative (bigger) then reduce.
+    sigma_x: float = 0.03     # m
+    sigma_y: float = 0.03     # m
+    sigma_theta: float = 0.04 # rad
+    sigma_v: float = 0.30     # m/s
+    sigma_omega: float = 0.80 # rad/s
+
+    # Simple motor model gains
+    # v_cmd ≈ k_v * (uL+uR)/2
+    # omega_cmd ≈ k_om * (uR-uL)
+    k_v: float = 1.0
+    k_om: float = 3.0
+
+    # First-order smoothing of commanded velocities into v/omega
+    # (0..1): higher = track command faster (more responsive, noisier)
+    v_cmd_smoothing: float = 0.25
+    om_cmd_smoothing: float = 0.35
+
+    # Measurement noise “floors” for pose sensors (triangulation & wall-pose)
+    # You can override per measurement based on quality/marker count.
+    meas_sigma_x: float = 0.12      # m
+    meas_sigma_y: float = 0.12      # m
+    meas_sigma_theta: float = 0.18  # rad
+
+    # If you want to trust triangulation more than wall-pose, you can scale its R down:
+    triangulation_R_scale: float = 0.6   # <1 means "trust more"
+    wallpose_R_scale: float = 1.0        # ~1 means baseline
+
+
+@dataclass
+class PoseMeasurement:
+    """
+    A direct pose measurement z = [x, y, theta] in arena frame.
+    """
+    z: np.ndarray   # shape (3,)
+    R: np.ndarray   # shape (3,3)
+    source: str = "pose"

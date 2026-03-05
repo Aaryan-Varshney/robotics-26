@@ -1,92 +1,124 @@
-# ukf_slam_student_robotics.py
 from __future__ import annotations
+from typing import List
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple, Callable
+import math
 import numpy as np
 
+# ============================================================
+# Angle utilities
+# ============================================================
 
-# -----------------------------
-# Utilities
-# -----------------------------
 def wrap_angle(a: float) -> float:
-    """Wrap to (-pi, pi]."""
-    return (a + np.pi) % (2.0 * np.pi) - np.pi
-
+    """Wrap angle to (-pi, pi]."""
+    return (a + math.pi) % (2.0 * math.pi) - math.pi
 
 def wrap_angle_vec(v: np.ndarray, angle_indices: List[int]) -> np.ndarray:
+    """Wrap selected indices (angles) of a vector."""
     out = v.copy()
-    for i in angle_indices:
-        out[i] = wrap_angle(float(out[i]))
+    for idx in angle_indices:
+        out[idx] = wrap_angle(float(out[idx]))
     return out
-
 
 def angle_mean(values: np.ndarray, weights: np.ndarray) -> float:
     """Circular mean of angles in radians."""
-    s = np.sum(weights * np.sin(values))
-    c = np.sum(weights * np.cos(values))
-    return np.arctan2(s, c)
-
+    s = float(np.sum(weights * np.sin(values)))
+    c = float(np.sum(weights * np.cos(values)))
+    return math.atan2(s, c)
 
 def ensure_spd(P: np.ndarray, eps: float = 1e-9) -> np.ndarray:
-    """Make covariance numerically SPD-ish."""
+    """Make matrix symmetric and (numerically) SPD by adding a small diagonal."""
     P = 0.5 * (P + P.T)
-    # Add tiny jitter to diagonal if needed
     return P + np.eye(P.shape[0]) * eps
 
-# -----------------------------
-# Data Models
-# -----------------------------
-@dataclass
-class ControlInput:
-    uL: float  # left motor power [-1..1]
-    uR: float  # right motor power [-1..1]
-    dt: float  # seconds
+# ============================================================
+# Student Robotics integration helpers (no hard dependency)
+# ============================================================
 
+def extract_wall_markers(markers) -> list:
+    """Filter SR camera markers down to wall markers only."""
+    return [m for m in markers if m.id in range(20)]
 
-@dataclass
-class WallMarkerObs:
+@dataclass(frozen=True)
+class SRMarkerObs:
     """
-    A single wall-marker detection. Depending on your vision:
-    - either provides relative marker pose in camera/robot frame
-    - or can yield a global robot pose correction.
-    We'll support both via measurement models.
+    Minimal, UKF-friendly view of an SR camera marker.
+
+    All angles are radians.
+    distance_m is metres.
     """
-    marker_id: int
-    z: np.ndarray      # measurement vector (k,)
-    R: np.ndarray      # noise (k,k)
-    timestamp: float = 0.0
+    id: int
+    distance_m: float
+    bearing_rad: float        # marker.position.horizontal_angle
+    yaw_rad: float            # marker.orientation.yaw
 
-
-@dataclass
-class TriangulationObs:
-    """Direct robot pose measurement z = [x, y, theta]."""
-    z: np.ndarray      # shape (3,)
-    R: np.ndarray      # shape (3,3)
-    timestamp: float = 0.0
-
-
-@dataclass
-class BoxMarkerObs:
+def _require_attr(obj, path: str):
     """
-    Observed marker on a box face.
-    z is typically relative pose of the face marker wrt robot (or camera):
-      e.g. z = [dx, dy, dtheta]
-    T_face is known transform from box frame -> face marker frame.
+    Get a nested attribute like "position.distance" from obj.
+    Raises a clear error if missing.
     """
-    marker_id: int         # marker ID seen on the box
-    z: np.ndarray          # measurement vector (k,)
-    R: np.ndarray          # measurement noise (k,k)
-    face_index: int        # which face (0..5) if you can infer from roll etc.
-    timestamp: float = 0.0
-    quality: float = 1.0
+    cur = obj
+    for part in path.split("."):
+        if not hasattr(cur, part):
+            raise AttributeError(
+                f"SR marker object missing attribute '{path}'. "
+                f"Missing '{part}' on object of type {type(cur)}"
+            )
+        cur = getattr(cur, part)
+    return cur
 
+def sr_marker_to_obs(
+    marker,
+    *,
+    distance_scale: float = 1.0 / 1000.0,  # SR often reports mm; convert to metres
+) -> SRMarkerObs:
+    """
+    Convert an SR marker object to a clean observation.
 
-@dataclass
-class BoxTrack:
-    """Logical lifecycle/identity tracking per box."""
-    marker_id: int
-    slot: int                 # box slot in state vector (0..N-1)
-    seen_count: int = 0
-    missed_count: int = 0
-    last_seen_ts: float = 0.0
-    confidence: float = 1.0   # can be used for pruning
+    Uses SR fields:
+      marker.id
+      marker.position.distance
+      marker.position.horizontal_angle
+      marker.orientation.yaw
+    """
+    mid = int(_require_attr(marker, "id"))
+
+    dist_raw = float(_require_attr(marker, "position.distance"))
+    bearing = float(_require_attr(marker, "position.horizontal_angle"))
+    yaw = float(_require_attr(marker, "orientation.yaw"))
+
+    # Convert distance to metres (default assumes raw is mm)
+    dist_m = dist_raw * float(distance_scale)
+
+    return SRMarkerObs(
+        id=mid,
+        distance_m=dist_m,
+        bearing_rad=wrap_angle(bearing),
+        yaw_rad=wrap_angle(yaw),
+    )
+
+def adapt_sr_markers(
+    markers,
+    *,
+    wall_only: bool = True,
+    wall_ids=range(20),
+    distance_scale: float = 1.0 / 1000.0,
+) -> List[SRMarkerObs]:
+    """
+    Convert a list of SR marker objects into a list of SRMarkerObs.
+
+    - wall_only=True filters to ids in wall_ids (default 0..19)
+    - distance_scale converts SR distance units to metres
+    """
+    if wall_only:
+        markers = extract_wall_markers(markers)
+
+    obs: List[SRMarkerObs] = []
+    for m in markers:
+        # If any marker is malformed, fail loudly with a useful message
+        obs.append(sr_marker_to_obs(m, distance_scale=distance_scale))
+
+    return obs
+
+def count_wall_markers(markers) -> int:
+    """Convenience: number of wall markers currently visible."""
+    return len(extract_wall_markers(markers))
