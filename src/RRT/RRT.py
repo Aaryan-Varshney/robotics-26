@@ -1,9 +1,5 @@
 import numpy as np
 
-# TODO: Thoughts:
-    # - Surely if our grid is made of integer points, not coordinates, we need step_size, search_radius, etc. to be integers
-        # (in terms of indices not coordinates)
-
 # Node class representing a point (of indices) in the grid
 class Node:
     def __init__(self, m, n):
@@ -16,16 +12,18 @@ class Node:
 class RRTStar:
 
     def __init__(self, start, goal, grid, step_size, max_iterations, acceptance_range, search_radius, goal_sample_rate, RRT_cell_size):
-        self.start = Node(start[0], start[1])
-        self.goal = Node(goal[0], goal[1])
+
         self.grid = grid
         self.step_size = step_size
         self.max_iter = max_iterations
-        self.node_list = [self.start]
         self.goal_region_radius = acceptance_range
         self.search_radius = search_radius
         self.goal_sample_rate = goal_sample_rate
         self.RRT_cell_size = RRT_cell_size
+
+        self.start = Node(*self.convert_RRT(coordinates=start))
+        self.goal = Node(*self.convert_RRT(coordinates=goal))
+        self.node_list = [self.start]
 
         self.path = None
         self.goal_reached = False
@@ -69,8 +67,10 @@ class RRTStar:
     def steer(self, from_node, to_node):
         """Steer from one node to another, step-by-step"""
         theta = np.atan2(to_node.n - from_node.n, to_node.m - from_node.m)
-        new_node = Node(from_node.m + self.step_size * np.cos(theta),
-                        from_node.n + self.step_size * np.sin(theta))
+        from_node_coords = self.convert_RRT(indices=(from_node.m, from_node.n))
+        new_node_coords = (from_node_coords[0] + self.step_size * np.cos(theta),
+                           from_node_coords[1] + self.step_size * np.sin(theta))
+        new_node = Node(*self.convert_RRT(coordinates=new_node_coords))
         new_node.cost = from_node.cost + self.step_size
         new_node.parent = from_node
 
@@ -127,7 +127,7 @@ class RRTStar:
 
         return True  
     
-    def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
+    def convert_RRT(self, coordinates=None, indices=None):
         """
         Converts between coordinates used in the arena, and indices of the 2D Array grid in the RRT algorithm
         - Depends on whichever is specified, returns the other
@@ -136,26 +136,39 @@ class RRTStar:
         if coordinates is not None:
             x, y = coordinates
 
-            col = int((x + ARENA.ARENA_HALF_EDGE) // RRT_cell_size)
-            row = int((ARENA.ARENA_HALF_EDGE - y) // RRT_cell_size)
+            col = int((x + ARENA.ARENA_HALF_EDGE) // self.RRT_cell_size)
+            row = int((ARENA.ARENA_HALF_EDGE - y) // self.RRT_cell_size)
 
             return row, col
 
         if indices is not None:
             row, col = indices
 
-            x = -ARENA.ARENA_HALF_EDGE + (col + 0.5) * RRT_cell_size
-            y =  ARENA.ARENA_HALF_EDGE - (row + 0.5) * RRT_cell_size
+            x = -ARENA.ARENA_HALF_EDGE + (col + 0.5) * self.RRT_cell_size
+            y =  ARENA.ARENA_HALF_EDGE - (row + 0.5) * self.RRT_cell_size
 
             return x, y
-    
+
+    def convert_RRT_distance(self, coord_distance=None, index_distance=None):
+        """
+        Converts between coordinate-space distance and grid index distance
+        used by the RRT grid.
+        Specify one and the function returns the other.
+        """
+
+        if coord_distance is not None:
+            return coord_distance / self.RRT_cell_size
+
+        if index_distance is not None:
+            return index_distance * self.RRT_cell_size
+        
     def find_neighbours(self, new_node):
         """Find nearby nodes within the search radius"""
         return [
             node for node in self.node_list
-            if np.linalg.norm([node.m - new_node.m, node.n - new_node.n]) < self.search_radius
+            if self.convert_RRT_distance(coord_dist=np.linalg.norm([node.m - new_node.m, node.n - new_node.n])) < self.search_radius
         ]
-    
+
     def get_nearest_node(self, node_list, rand_node):
         """Finds the nearest node in the tree to the random node"""
         distances = [np.linalg.norm([node.m - rand_node.m, node.n - rand_node.n]) for node in node_list]
@@ -190,7 +203,7 @@ class RRTStar:
     def reached_goal(self, node):
         """Checks if the goal has been reached"""
         return bool(
-            np.linalg.norm([node.m - self.goal.m, node.n - self.goal.n]) <= self.goal_region_radius
+            self.convert_RRT_distance(coord_distance=np.linalg.norm([node.m - self.goal.m, node.n - self.goal.n])) <= self.goal_region_radius
         )
     
     def generate_final_path(self, goal_node):

@@ -160,16 +160,22 @@ IN TERMS OF COORDINATES:
 
 
 TODO:
-- In init, self.start / goal puts coordinates into node -> need to convert to indices 
-- In steer, uses step_size with indices -> need to convert to coordinates, then back to indices
-- In find_neighbours, uses search_radius with indices -> need to convert to coordinates, then back to indices
-- In choose parent, uses cost with indices -> need to convert to coordinates, then back to indices
-    - Does the same thing in rewire
-- In reached_goal, uses goal_region_radius with indices -> need to convert to coordinates, then back to indices
 
-- Function to convert distance of indices to distance in metres, and vice versa? -> for calculating cost
-    - Or, working out the coordinates of the two nodes, then calculating distance
 - Test convert_RRT function
 - Test obstacle function
 - Use debugger to test path planning
+
+
+DONE:
+- In init, self.start / goal puts coordinates into node -> need to convert to indices 
+- In steer, uses step_size with indices -> need to convert to coordinates, then back to indices
+- In find_neighbours, uses search_radius with indices -> need to convert to coordinates, then back to indices
+- In reached_goal, uses goal_region_radius with indices -> need to convert to coordinates, then back to indices
+
+
+NOT NECESSARY:
+- In choose parent, uses cost with indices -> need to convert to coordinates, then back to indices
+    - Does the same thing in rewire
+
+
 """
