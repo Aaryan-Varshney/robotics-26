@@ -75,7 +75,7 @@ class LeBotJames:
     def tick(self):
         """Called every tick"""
 
-        #self.update_objects() #TODO: Getting StopIteration errors
+        self.update_objects() #TODO: Getting StopIteration errors
         self.stuck = self.is_stuck()
 
         if self.stuck:
