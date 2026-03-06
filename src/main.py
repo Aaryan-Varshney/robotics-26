@@ -34,7 +34,7 @@ class LeBotJames:
 
         self.objects = {}
         self.position = None # TODO Determine where we want to start and initialise accordingly
-        self.position = (2.09, -1.9, 0.0) # Default start in the sim
+
         self.cubes_in_labotory = []
         self.cube_in_suction = False
 
@@ -53,22 +53,27 @@ class LeBotJames:
         """Generates the processes to run"""
         #TODO: Complete Function (perhaps have different stragies that we can choose from?)
 
-        # nearest_marker = min(self.bot.camera.see(), key=lambda m: m.position.distance)
-        # nearest_id = nearest_marker.id
-        # print(nearest_id)
-        # Top left blue box is 171
-        # nearest_id = 171
-        # self.position = (1.86, -1.90, 2.356)
-        # yield process.Move(self, marker_id=nearest_id, separation=300)
-        # self.bot.sleep(1)
-
-        yield process.FindMarker(self, marker_ids=[141])
-        self.bot.sleep(1)
-        yield process.DumbMove(self, theta=-np.pi/4) # Just to offset the extra turn in FindMarker
-        self.bot.sleep(1)
-        yield process.Align(self, marker_id=self.complete_ret)
-        self.bot.sleep(1)
-        yield process.Move(self, marker_id=141, separation=1300)
+        # yield process.FindMarker(self, marker_ids=[141])
+        # self.bot.sleep(0.5)
+        # yield process.Align(self, marker_id=141)
+        # self.bot.sleep(0.5)
+        # yield process.Move(self, marker_id=141, separation=1300)
+        # self.bot.sleep(0.5)
+        # yield process.Align(self, marker_id=141)
+        # self.bot.sleep(0.5)
+        # yield process.DumbMove(self, dist=1400)
+        # self.bot.sleep(0.5)
+        # yield process.FindMarker(self, marker_ids=[9])
+        # self.bot.sleep(0.5)
+        # yield process.Align(self, marker_id=9)
+        # self.bot.sleep(0.5)
+        # yield process.Move(self, marker_id=9, separation=1300)
+        # self.bot.sleep(0.5)
+        # yield process.Align(self, marker_id=9)
+        # self.bot.sleep(0.5)
+        # yield process.DumbMove(self, dist=1000)
+        
+        pass
 
     def update_objects(self):
         """Update objects the robot can see"""

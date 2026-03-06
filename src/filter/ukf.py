@@ -14,7 +14,7 @@ class UKF:
     Unscented Kalman Filter core utilities.
     """
 
-    def __init__(self, alpha: float = 0.5, beta: float = 2.0, kappa: float = 0.0):
+    def __init__(self, alpha: float = 1e-2, beta: float = 2.0, kappa: float = 0.0):
         self.alpha = float(alpha)
         self.beta = float(beta)
         self.kappa = float(kappa)

@@ -44,13 +44,13 @@ class MOTORS:
 
     MOTOR_BOARD_NAME = "SR0TEA"
     
-    MOTOR_CONSTANT = 1 / 2
+    MOTOR_CONSTANT = 0.4
     """Maximum power given to the motors"""
 
     MAX_POWER_CHANGE = 0.25
 
-    LINEAR_VELOCITY = 0.625 # m/s
-    """Linear velocity of the robot when power in both motors is 0.50 (MOTOR_CONSTANT)"""
+    LINEAR_VELOCITY = 0.430 # m/s
+    """Linear velocity of the robot when power in both motors is 0.40 (update MOTOR_CONSTANT accordingly)"""
 
     LINEAR_ACCELERATION = 1.25 # m/s^2
     LINEAR_DECELERATION = 1.25 # m/s^2
