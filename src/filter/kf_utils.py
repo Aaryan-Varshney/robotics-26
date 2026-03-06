@@ -48,23 +48,8 @@ class SRMarkerObs:
     """
     id: int
     distance_m: float
-    bearing_rad: float        # marker.position.horizontal_angle
-    yaw_rad: float            # marker.orientation.yaw
-
-def _require_attr(obj, path: str):
-    """
-    Get a nested attribute like "position.distance" from obj.
-    Raises a clear error if missing.
-    """
-    cur = obj
-    for part in path.split("."):
-        if not hasattr(cur, part):
-            raise AttributeError(
-                f"SR marker object missing attribute '{path}'. "
-                f"Missing '{part}' on object of type {type(cur)}"
-            )
-        cur = getattr(cur, part)
-    return cur
+    horz_angle: float        # marker.position.horizontal_angle
+    yaw: float            # marker.orientation.yaw
 
 def sr_marker_to_obs(
     marker,
@@ -80,11 +65,11 @@ def sr_marker_to_obs(
       marker.position.horizontal_angle
       marker.orientation.yaw
     """
-    mid = int(_require_attr(marker, "id"))
+    mid = marker.id
 
-    dist_raw = float(_require_attr(marker, "position.distance"))
-    bearing = float(_require_attr(marker, "position.horizontal_angle"))
-    yaw = float(_require_attr(marker, "orientation.yaw"))
+    dist_raw = marker.position.distance
+    horz_angle = marker.position.horizontal_angle
+    yaw = marker.orientation.yaw
 
     # Convert distance to metres (default assumes raw is mm)
     dist_m = dist_raw * float(distance_scale)
@@ -92,8 +77,8 @@ def sr_marker_to_obs(
     return SRMarkerObs(
         id=mid,
         distance_m=dist_m,
-        bearing_rad=wrap_angle(bearing),
-        yaw_rad=wrap_angle(yaw),
+        horz_angle=wrap_angle(horz_angle),
+        yaw=wrap_angle(yaw),
     )
 
 def adapt_sr_markers(

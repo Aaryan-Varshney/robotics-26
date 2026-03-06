@@ -45,12 +45,19 @@ class MotorDriver:
 
         print("updated MOTOR POWER VALUE:", left, right)
 
+        # TODO Check if the lines below are the exact same thing
         self.motor_board.motors[0].power = self.left_sign * left
         self.motor_board.motors[1].power = self.right_sign * right
 
         self.left_power = self.left_sign * left
         self.right_power = self.right_sign * right
+        
+        # Latest motor powers for Kalman filter
+        self.bot.last_uL = left
+        self.bot.last_uR = right
 
-    
     def read_powers(self):
         return f'left: {self.motor_board.motors[0].power}, right: {self.motor_board.motors[1].power}'
+    
+    def get_powers(self):
+        return self.left_power, self.right_power
