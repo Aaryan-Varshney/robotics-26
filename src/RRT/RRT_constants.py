@@ -2,6 +2,7 @@ import numpy as np
 
 class RRT:
 
+    # TODO: MAKE STEP_SIZE EQUAL HOW MUCH ROBOT MOVES PER TICK // DO THIS AUTOMATICALLY
     CELL_SIZE = 0.05 # metres, size of blocks to split RRT grid into
     ACCEPTANCE_RANGE = 0.25 # metres, radius of 'target zone' around target coordinates
     
@@ -11,6 +12,8 @@ class RRT:
     GOAL_SAMPLE_RATE = 0.07 # x100%, percentage of time the goal is sampled instead of a random point
     EDGE_CHECK_RESOLUTION = 0.025 # metres, how oftwen an edge is sampled when checking it
         
+    SEARCH_RADIUS = 0.5 # metres, radius around a node to search for nearby nodes to connect to when adding a new node
+
 class ROBOT:
 
     ROBOT_HALF_WIDTH = 165 # mm
@@ -73,8 +76,8 @@ def initialise_RRT_grid(RRT_cell_size):
     side_length = ARENA.ARENA_HALF_EDGE * 2
     num_cells = int(np.ceil(side_length / RRT_cell_size))
 
-    x_centers = (-ARENA.ARENA_HALF_EDGE) + (np.arange(num_cells) + 0.5) * RRT_cell_size
-    y_centers = (ARENA.ARENA_HALF_EDGE) - (np.arange(num_cells) + 0.5) * RRT_cell_size
+    x_centers = (-ARENA.ARENA_HALF_EDGE - 0.25) + (np.arange(num_cells) + 0.5) * RRT_cell_size
+    y_centers = (ARENA.ARENA_HALF_EDGE + 0.25) - (np.arange(num_cells) + 0.5) * RRT_cell_size
 
     grid = np.zeros((num_cells, num_cells), dtype=int)
     XX, YY = np.meshgrid(x_centers, y_centers)
