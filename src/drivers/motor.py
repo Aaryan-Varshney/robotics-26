@@ -53,8 +53,8 @@ class MotorDriver:
         self.right_power = self.right_sign * right
         
         # Latest motor powers for Kalman filter
-        self.bot.last_uL = left
-        self.bot.last_uR = right
+        # self.bot.last_uL = left
+        # self.bot.last_uR = right
 
     def read_powers(self):
         return f'left: {self.motor_board.motors[0].power}, right: {self.motor_board.motors[1].power}'

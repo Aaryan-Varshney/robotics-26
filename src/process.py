@@ -54,8 +54,8 @@ class Move(Process):
             self.missing_iterations = 0
             self.seen_once = True
 
-            motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance - self.separation)
-            self.bot.MotorDriver.power(*motor_power)
+            self.motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance - self.separation)
+            self.bot.MotorDriver.power(*self.motor_power)
             
         else:
             print("!!! CANNOT SEE TARGET !!!")
@@ -77,10 +77,10 @@ class Move(Process):
 
             dist = self.target.position.distance
                 
-            if dist <= self.separation:
+            if dist <= self.separation or (self.motor_power[0] <= 0.1 and self.motor_power[1] <= 0.1):
                 self.completed = True
                 return True
-            
+        
         else:
 
             if (self.seen_once == False and self.missing_iterations >= 1) or (self.missing_iterations >= 2):
@@ -107,10 +107,11 @@ class Align(Process):
         self.target = self.bot.objects.get(self.marker_id, None)
 
         if self.target:
+            print("CAN SEE TARGET")
             self.missing_iterations = 0
             self.seen_once = True
 
-            constant_power = 0.15
+            constant_power = 0.17
             if self.target.position.horizontal_angle > 0:
                 motor_power = (constant_power, -constant_power)
             else:
@@ -119,6 +120,7 @@ class Align(Process):
             self.bot.MotorDriver.power(*motor_power)
             
         else:
+            print("!!! CANNOT SEE TARGET !!!")
             self.missing_iterations += 1
 
     def done(self):
@@ -132,7 +134,7 @@ class Align(Process):
             
         else:
 
-            if (self.seen_once == False and self.missing_iterations >= 10) or (self.missing_iterations >= 20):
+            if (self.seen_once == False and self.missing_iterations >= 1) or (self.missing_iterations >= 2):
                 return True
             
         return False
@@ -143,7 +145,7 @@ class Align(Process):
         return self.completed
 
 class FindMarker(Process):
-    # TODO: ESSENTIALLY USELESS WHILE CAMERA IS SO HIGH -> CAN'T SEE
+    # TODO: TURNING ONE MORE TIME THAN IT SHOULD- URGENT FIX
     def __init__(self, bot, marker_ids):
         self.bot = bot
         self.marker_ids = marker_ids
@@ -151,19 +153,27 @@ class FindMarker(Process):
 
         # TODO: maybe check bot position to see which way to rotate (to avoid wall)
         
-        self.bot.MotorDriver.power(0.15, -0.15) # TODO: These values (and in align work well on Hinton carpets -> test on comp material)
+        # TODO: These values (and in align work well on Hinton carpets -> test on comp material)
         
     def tick(self):
 
+        print("TICKING FIND MARKER")
         # TODO: Time 1 revolution (at power), if bot does 1 revolution, spin again at a smaller power, else give up
-
-        pass
+        self.bot.MotorDriver.power(0.2, -0.2)
+        self.bot.bot.sleep(1)
+        #self.bot.bot.sleep(1) very good before
+        self.bot.MotorDriver.power(0)
+        self.bot.bot.sleep(1)
+        
         
     def done(self):
         
         for marker_id in self.marker_ids:
             if marker_id in self.bot.objects:
+                print("FOUND MARKER ID:", marker_id)
+                print("MARKER ANGLE:", self.bot.objects[marker_id].position.horizontal_angle)
                 self.complete_ret = marker_id
+                self.bot.MotorDriver.power(0)
                 return True
             
         return False
@@ -198,14 +208,15 @@ class DumbMove(Process):
         
         if self.theta is not None:
             self.theta = (self.theta + np.pi) % (2*np.pi) - np.pi # wraps to (-pi, pi] if it isn't already
-            multiplier = 1 if self.dtheta > 0 else -1 # 1 for turning right, -1 for turning left
+            multiplier = 1 if self.theta > 0 else -1 # 1 for turning right, -1 for turning left
             turn_time = calculate_turn_time(self.theta)
             if not turn_time:
                 turn_time=0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT, multiplier * -MOTORS.MOTOR_CONSTANT)
-            while self.bot.bot.time() - start_time < turn_time:
-                self.bot.update_obects()
-                self.bot.sleep(0.05)
+            self.bot.bot.sleep(turn_time)
+            # while self.bot.bot.time() - start_time < turn_time:
+            #     self.bot.update_obects()
+            #     self.bot.sleep(0.05)
                 # Sleep just to stop any issues regarding too many things going on
 
         if self.dist is not None:
@@ -214,17 +225,19 @@ class DumbMove(Process):
             if not drive_time:
                 drive_time = 0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT)
-            while self.bot.bot.time() - start_time < drive_time:
-                self.bot.update_objects()
-                self.bot.sleep(0.05)
+            self.bot.bot.sleep(drive_time)
+            # while self.bot.bot.time() - start_time < drive_time:
+            #     self.bot.update_objects()
+            #     self.bot.sleep(0.05)
                 # Sleep just to stop any issues regarding too many things going on
 
         if self.time is not None:
             time = abs(time)
             self.bot.MotorDriver.power(MOTORS.MOTOR_CONSTANT)
-            while self.bot.bot.time() - start_time < self.time:
-                self.bot.update_objects()
-                self.bot.sleep(0.05)
+            self.bot.bot.sleep(time)
+            # while self.bot.bot.time() - start_time < self.time:
+            #     self.bot.update_objects()
+            #     self.bot.sleep(0.05)
                 # Sleep just to stop any issues regarding too many things going on
             
     def done(self):
