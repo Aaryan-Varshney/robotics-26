@@ -37,6 +37,9 @@ class RRTStar:
             nearest_node = self.get_nearest_node(self.node_list, rand_node)
             new_node = self.steer(nearest_node, rand_node)
 
+            if not self.is_collision_free(nearest_node, new_node):
+                continue
+
             neighbours = self.find_neighbours(new_node)
             if neighbours:
                 new_node = self.choose_parent(neighbours, nearest_node, new_node)
@@ -50,7 +53,7 @@ class RRTStar:
                 return True
 
         return False
-            
+
     # Helper Functions
 
     def get_random_node(self):
@@ -59,23 +62,30 @@ class RRTStar:
         if np.random.rand() > self.goal_sample_rate:
             rand_node = Node(np.random.randint(low=0, high=self.length),
                              np.random.randint(low=0, high=self.length))
-            
+
         else: rand_node = Node(self.goal.m, self.goal.n)
 
         return rand_node
-    
+
     def steer(self, from_node, to_node):
-        """Steer from one node to another, step-by-step"""
-        theta = np.atan2(to_node.n - from_node.n, to_node.m - from_node.m)
-        from_node_coords = self.convert_RRT(indices=(from_node.m, from_node.n))
-        new_node_coords = (from_node_coords[0] + self.step_size * np.cos(theta),
-                           from_node_coords[1] + self.step_size * np.sin(theta))
-        new_node = Node(*self.convert_RRT(coordinates=new_node_coords))
+        """Steer from one node to another"""
+
+        from_x, from_y = self.convert_RRT(indices=(from_node.m, from_node.n))
+        to_x, to_y = self.convert_RRT(indices=(to_node.m, to_node.n))
+
+        theta = np.atan2(to_y - from_y, to_x - from_x)
+
+        new_x = from_x + self.step_size * np.cos(theta)
+        new_y = from_y + self.step_size * np.sin(theta)
+
+        row, col = self.convert_RRT(coordinates=(new_x, new_y))
+
+        new_node = Node(row, col)
         new_node.cost = from_node.cost + self.step_size
         new_node.parent = from_node
 
         return new_node
-    
+
     def is_collision_free(self, node1, node2):
         """Check if the path between nodes is collision free with respect to obstacles"""
         m1, n1 = node1.m, node1.n
@@ -91,7 +101,7 @@ class RRTStar:
         m, n = m1, n1
         if self.grid[m, n]: # = 1 -> obstacle
             return False
-        
+
         if dm != 0:
             next_m_boundary = m + 0.5 * step_m
             t_max_m = (next_m_boundary - m1) / dm
@@ -121,18 +131,18 @@ class RRTStar:
                 n += step_n
                 t_max_n += t_delta_n
 
-            
+
             if self.grid[m, n]: # = 1 -> obstacle
                 return False
 
-        return True  
-    
+        return True
+
     def convert_RRT(self, coordinates=None, indices=None):
         """
         Converts between coordinates used in the arena, and indices of the 2D Array grid in the RRT algorithm
         - Depends on whichever is specified, returns the other
         """
-        
+
         if coordinates is not None:
             x, y = coordinates
 
@@ -161,12 +171,12 @@ class RRTStar:
 
         if index_distance is not None:
             return index_distance * self.RRT_cell_size
-        
+
     def find_neighbours(self, new_node):
         """Find nearby nodes within the search radius"""
         return [
             node for node in self.node_list
-            if self.convert_RRT_distance(coord_dist=np.linalg.norm([node.m - new_node.m, node.n - new_node.n])) < self.search_radius
+            if self.convert_RRT_distance(index_distance=np.linalg.norm([node.m - new_node.m, node.n - new_node.n])) < self.search_radius
         ]
 
     def get_nearest_node(self, node_list, rand_node):
@@ -174,7 +184,7 @@ class RRTStar:
         distances = [np.linalg.norm([node.m - rand_node.m, node.n - rand_node.n]) for node in node_list]
         nearest_node = node_list[np.argmin(distances)]
         return nearest_node
-    
+
     def choose_parent(self, neighbours, nearest_node, new_node):
         """Choose the best parent for the new node - based on cost"""
         min_cost = nearest_node.cost + np.linalg.norm([new_node.m - nearest_node.m, new_node.n - nearest_node.n])
@@ -183,38 +193,39 @@ class RRTStar:
         for neighbour in neighbours:
             cost = neighbour.cost + np.linalg.norm([new_node.m - neighbour.m, new_node.n - neighbour.n])
 
-            if cost < min_cost and self.is_collision_free(neighbour):
+            if cost < min_cost and self.is_collision_free(neighbour, new_node):
                 best_node = neighbour
                 min_cost = cost
 
         new_node.cost = min_cost
         new_node.parent = best_node
         return new_node
-    
+
     def rewire(self, new_node, neighbours):
         """Rewire the tree by checking if any neighbour should adopt the new node as its parent"""
         # Avoids self-referencing / cycles as the cost would be higher, so will never happen
         for neighbour in neighbours:
             cost = new_node.cost + np.linalg.norm([neighbour.m - new_node.m, neighbour.n - new_node.n])
-            if cost < neighbour.cost and self.is_collision_free(neighbour):
+            if cost < neighbour.cost and self.is_collision_free(neighbour, new_node):
                 neighbour.parent = new_node
                 neighbour.cost = cost
-            
+
     def reached_goal(self, node):
         """Checks if the goal has been reached"""
         return bool(
-            self.convert_RRT_distance(coord_distance=np.linalg.norm([node.m - self.goal.m, node.n - self.goal.n])) <= self.goal_region_radius
+            self.convert_RRT_distance(index_distance=np.linalg.norm([node.m - self.goal.m, node.n - self.goal.n])) <= self.goal_region_radius
         )
-    
+
     def generate_final_path(self, goal_node):
         """Generates final path by backtracking from goal to start"""
         path = []
         node = goal_node
         while node is not None:
-            path.append([node.m, node.n])
+            path.append(self.convert_RRT(indices=(node.m, node.n)))
             node = node.parent
         return path[::-1] # reverses
-    
+
+
 class ARENA:
     
     ARENA_HALF_EDGE = 2.2875 # m
