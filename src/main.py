@@ -79,22 +79,21 @@ class LeBotJames:
         for marker in markers:
             self.objects[marker.id] = marker
 
-        # Measurements for the UKF:
-        wall_pose = None
-        wall_n = 0
+        # # Measurements for the UKF:
+        # wall_pose = None
+        # wall_n = 0
         
-        # Only run pose_estimation if we can see wall markers
-        wall_n = count_wall_markers(markers)
-        if wall_n > 0:
-            wall_pose = utils.pose_estimation(markers)
+        # # Only run pose_estimation if we can see wall markers
+        # wall_n = count_wall_markers(markers)
+        # if wall_n > 0:
+        #     wall_pose = utils.pose_estimation(markers)
 
-        # Triangulation not wired yet
-        tri_pose = None
+        # # Triangulation not wired yet
+        # tri_pose = None
 
-        return markers, tri_pose, wall_pose, wall_n        
-        
-        
-        # self.position = utils.pose_estimation(markers) #TODO: Update to average Triangulation, Pose Estimation, & Kalman filter
+        # return markers, tri_pose, wall_pose, wall_n     
+         
+        self.position = utils.pose_estimation(markers) #TODO: Update to average Triangulation, Pose Estimation, & Kalman filter
 
     def is_stuck(self):
         """Check is the robot is stuck"""
