@@ -157,7 +157,6 @@ class FindMarker(Process):
         
     def tick(self):
 
-        print("TICKING FIND MARKER")
         # TODO: Time 1 revolution (at power), if bot does 1 revolution, spin again at a smaller power, else give up
         self.bot.MotorDriver.power(0.2, -0.2)
         self.bot.bot.sleep(1)
@@ -168,10 +167,11 @@ class FindMarker(Process):
         
     def done(self):
         
+        self.bot.update_objects()
+        print("IN FIND MARKER DONE, OBJECTS SEEN:", self.bot.objects)
+
         for marker_id in self.marker_ids:
             if marker_id in self.bot.objects:
-                print("FOUND MARKER ID:", marker_id)
-                print("MARKER ANGLE:", self.bot.objects[marker_id].position.horizontal_angle)
                 self.complete_ret = marker_id
                 self.bot.MotorDriver.power(0)
                 return True
