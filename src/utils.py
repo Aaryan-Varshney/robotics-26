@@ -209,9 +209,8 @@ def find_intersection(x1, y1, r1, x2, y2, r2):
     ys1 = ym - h*dx/d
     ys2 = ym + h*dx/d
 
-    # if -ARENA.ARENA_HALF_EDGE <= xs1 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys1 <= ARENA.ARENA_HALF_EDGE: return (xs1, ys1)
-    # if -ARENA.ARENA_HALF_EDGE <= xs2 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys2 <= ARENA.ARENA_HALF_EDGE: return (xs2, ys2)
-    #TODO: Update code above to work with new constants (and then obviously uncomment)
+    if -ARENA.ARENA_HALF_EDGE <= xs1 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys1 <= ARENA.ARENA_HALF_EDGE: return (xs1, ys1)
+    if -ARENA.ARENA_HALF_EDGE <= xs2 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys2 <= ARENA.ARENA_HALF_EDGE: return (xs2, ys2)
 
     return None
 
@@ -219,65 +218,58 @@ def triangulation(markers):
     """
     Triangulates the position of the robot
     """
-    #TODO: Update code to match new constants
 
-    # data = []
-    # for marker in markers:
-    #     if marker.id in WALLS.WALL_MARKER_IDS:
-    #         marker_position = WALLS.WALL_MARKER_POSITIONS[marker.id]
-    #         data.append((marker_position[0], marker_position[1], marker.position.distance/1000))
-    #     elif marker.id in DISTRICTS.MIDDLE_HIGH_RISE_IDS:
-    #         marker_position = DISTRICTS.MIDDLE_HIGH_RISES_POSITIONS[marker.id-195]
-    #         data.append((marker_position[0], marker_position[1], marker.position.distance/1000))
-    #     elif marker.id == DISTRICTS.CENTRAL_HIGH_RISE_ID:
-    #         marker_position = DISTRICTS.CENTRAL_HIGH_RISE_POSITION
-    #         data.append((marker_position[0], marker_position[1], marker.position.distance/1000))
+    data = []
+    for marker in markers:
+        if marker.id in WALLS.WALL_MARKER_IDS:
+            marker_position = WALLS.WALL_MARKER_POSITIONS[marker.id]
+            data.append((marker_position[0], marker_position[1], marker.position.distance/1000))
 
-    # if len(data) < 2:
-    #     return None, None, None
+    if len(data) < 2:
+        return None, None, None
 
-    # combs = tuple(combinations(range(len(data)), 2))
+    combs = tuple(combinations(range(len(data)), 2))
 
-    # x_coordinates = []
-    # y_coordinates = []
+    x_coordinates = []
+    y_coordinates = []
 
-    # for comb in combs:
+    for comb in combs:
 
-    #     first_point = data[comb[0]]
-    #     second_point = data[comb[1]]
+        first_point = data[comb[0]]
+        second_point = data[comb[1]]
 
-    #     intersection = find_intersection(*first_point, *second_point)
+        intersection = find_intersection(*first_point, *second_point)
 
-    #     if intersection:
-    #         x_coordinates.append(intersection[0])
-    #         y_coordinates.append(intersection[1])
+        if intersection:
+            x_coordinates.append(intersection[0])
+            y_coordinates.append(intersection[1])
 
-    # x = robust_mean(np.array(x_coordinates))
-    # y = robust_mean(np.array(y_coordinates))
+    x = robust_mean(np.array(x_coordinates))
+    y = robust_mean(np.array(y_coordinates))
 
-    # theta_data = []
+    theta_data = []
 
-    # for marker in markers:
-    #     if marker.id in WALLS.WALL_MARKER_IDS:
+    for marker in markers:
+        if marker.id in WALLS.WALL_MARKER_IDS:
 
-    #         marker_position = WALLS.WALL_MARKER_POSITIONS[marker.id]
-    #         relative_position = (marker_position[0] - x, marker_position[1] - y)
+            marker_position = WALLS.WALL_MARKER_POSITIONS[marker.id]
+            relative_position = (marker_position[0] - x, marker_position[1] - y)
 
-    #         alpha = np.arctan2(abs(relative_position[1]), abs(relative_position[0]))
+            alpha = np.arctan2(abs(relative_position[1]), abs(relative_position[0]))
 
-    #         if relative_position[0] > 0:
-    #             if relative_position[1] < 0: alpha = (2 * np.pi) - alpha
-    #         else:
-    #             if relative_position[1] > 0: alpha = np.pi - alpha
-    #             else: alpha = np.pi + alpha
+            if relative_position[0] > 0:
+                if relative_position[1] < 0: alpha = (2 * np.pi) - alpha
+            else:
+                if relative_position[1] > 0: alpha = np.pi - alpha
+                else: alpha = np.pi + alpha
 
-    #         theta = alpha + marker.position.horizontal_angle
+            theta = alpha + marker.position.horizontal_angle
 
-    #         theta_data.append(theta % (2 * np.pi))
+            theta_data.append(np.arctan2(np.sin(theta), np.cos(theta)))
 
-    # theta = robust_mean(np.array(theta_data))
+    theta = robust_mean(np.array(theta_data))
 
-    # return x, y, theta
+    return x, y, theta
 
 def pose_estimation(markers):
     """
@@ -319,7 +311,7 @@ def pose_estimation(markers):
         match marker.id:
             case i if i in range(0, 5):
                 wall_line = (0, 1, -2.2875)
-                theta_wall = -np.pi /2
+                theta_wall = -np.pi / 2
             case i if i in range(5, 10):
                 wall_line = (1, 0, -2.2875)
                 theta_wall = np.pi
@@ -331,11 +323,8 @@ def pose_estimation(markers):
                 theta_wall = 0
             case _: continue
 
-        t = theta_wall + psi - alpha
-
-        thetas.append(
-            np.arctan2(np.sin(t), np.cos(t))
-        )
+        t = theta_wall + psi
+        thetas.append(np.arctan2(np.sin(t), np.cos(t)))
         
         # Rotate wall line by yaw, to get line parallel to robot, going through marker
         par_line = rotate_line(wall_line, psi, (x_m, y_m))
@@ -344,7 +333,7 @@ def pose_estimation(markers):
 
         # Solve for point(s) on circle with same gradient as tangent line
         m = -tan_line[0] / tan_line[1]
-        k =  -1 / m
+        k = -1 / m
 
         # Quadratic coefficients
         Aq = 1 + k**2
@@ -358,15 +347,30 @@ def pose_estimation(markers):
         )
         points = list(zip(x_vals, y_vals))
         points = ((points[1][0], points[0][1]), (points[0][0], points[1][1]))
-        inside = next(p for p in points if abs(p[0]) <= 2.2875 and abs(p[1]) <= 2.2875)
-
+        inside = next(
+            (p for p in points if abs(p[0]) <= 2.2875 and abs(p[1]) <= 2.2875),
+            min(points, key=lambda p: p[0]**2 + p[1]**2)
+        )
         x_pos.append(inside[0])
         y_pos.append(inside[1])
 
     x = robust_mean(x_pos)
     y = robust_mean(y_pos)
-    theta = robust_mean(thetas)
+    theta = np.arctan2(
+        robust_mean(np.array([np.sin(t) for t in thetas])),
+        robust_mean(np.array([np.cos(t) for t in thetas]))
+    )
 
+    return (x, y, theta)
+
+def average_positions(*positions):
+    """Averages multiple position estimates together, using the median absolute deviation to discard outliers."""
+    x = robust_mean(np.array([p[0] for p in positions]))
+    y = robust_mean(np.array([p[1] for p in positions]))
+    theta = np.arctan2(
+        robust_mean(np.array([np.sin(p[2]) for p in positions])),
+        robust_mean(np.array([np.cos(p[2]) for p in positions]))
+    )
     return (x, y, theta)
 
 def initialise_RRT_grid(RRT_cell_size):
