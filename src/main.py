@@ -72,6 +72,9 @@ class LeBotJames:
         # yield process.Align(self, marker_id=9)
         # self.bot.sleep(0.5)
         # yield process.DumbMove(self, dist=1000)
+
+        while True:
+            yield process.TestProcess(self)
         
         pass
 
@@ -88,18 +91,18 @@ class LeBotJames:
         # wall_pose = None
         # wall_n = 0
         
-        # # Only run pose_estimation if we can see wall markers
-        # wall_n = count_wall_markers(markers)
-        # if wall_n > 0:
-        #     wall_pose = utils.pose_estimation(markers)
-
-        # # Triangulation not wired yet
-        # tri_pose = None
-
-        # return markers, tri_pose, wall_pose, wall_n     
+        # TODO: Add Kalman filter to each of the following
+        num_wall_markers = count_wall_markers(markers)
+        if num_wall_markers >= 2: # Averages Triangulation, Pose, and Kalman Filter
+            self.position = utils.average_positions(
+                utils.pose_estimation(markers),
+                utils.triangulation(markers))
+        elif num_wall_markers == 1: # Averages Pose and Kalman Filter
+            self.position = utils.average_positions(
+                utils.pose_estimation(markers))
+        else: # Just Kalman Filter
+            self.position = (None, None, None)
          
-        # self.position = utils.pose_estimation(markers) #TODO: Update to average Triangulation, Pose Estimation, & Kalman filter
-
     def is_stuck(self):
         """Check is the robot is stuck"""
         #TODO: Complete Function

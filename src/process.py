@@ -5,7 +5,7 @@ from sr.robot3 import OUT_H0
 from src.utils import *
 
 from src.constants import *
-# from src.RRT.RRT import *
+from src.RRT.RRT import *
 
 class Process(ABC):
     """Abstract base class for robot processes."""
@@ -252,24 +252,28 @@ class SmartMove(Process):
     def __init__(self, bot, target_coordinates):
         self.bot = bot
         self.grid = initialise_RRT_grid(RRT_cell_size = RRT.CELL_SIZE)
+
         self.target_coordinates = target_coordinates
         self.current_coordinates = self.bot.position
-        self.next_checkpoint = self.current_coordinates
+        self.step_length = RRT.STEP_SIZE
 
+        self.next_checkpoint = None
+        self.last_coordinates = None
         self.is_complete = False
 
     def tick(self):
+        self.current_coordinates = self.bot.position
+
+        if (self.last_coordinates is not None) and (self.self.current_coordinates is not None):
+            self.step_length = distance(self.current_coordinates[:-1], self.last_coordinates[:-1])
+            if self.step_length <= 0.01: # TODO: Check if this threshold is good
+                self.step_length = RRT.STEP_SIZE
 
         self.grid = update_RRT_grid(RRT.CELL_SIZE, current_grid = self.grid, current_coordinates=self.current_coordinates, objects = self.bot.objects)
-        if not np.isnan(self.bot.position).any():
-            self.current_coordinates = self.bot.position
-        else:
-            rotation = np.arctan2(self.next_checkpoint[1] - self.current_coordinates[1], self.next_checkpoint[0] - self.current_coordinates[0])
-            self.current_coordinates = tuple(self.next_checkpoint[0], self.next_checkpoint[1], rotation)
+        RRT = RRTStar(self.current_coordinates, self.target_coordinates, self.grid,
+                     self.step_length, RRT.MAX_ITERATIONS, RRT.ACCEPTANCE_RANGE, RRT.SEARCH_RADIUS, RRT.GOAL_SAMPLE_RATE, RRT.CELL_SIZE)
 
-        self.next_checkpoint, motor_power = RRT_path_planning(current_grid=self.grid, current_coordinates=self.current_coordinates, target_coordinates=self.target_coordinates)
-        self.bot.MotorDriver.power(*motor_power)
-        # and wait for some amount of time?
+
 
     def done(self):
         

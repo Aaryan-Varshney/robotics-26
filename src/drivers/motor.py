@@ -17,12 +17,12 @@ class MotorDriver:
         
         if bot.is_simulated:
             self.motor_board = bot.motor_board
-            self.left_sign = 1 
-            self.right_sign = 1
+            self.left_multiplier = 1
+            self.right_multiplier = 1
         else:
             self.motor_board = bot.motor_boards[MOTORS.MOTOR_BOARD_NAME]
-            self.left_sign = -1 # Wiring is reversed
-            self.right_sign = 1
+            self.left_multiplier = 1 * (-1) # Wiring is reversed
+            self.right_multiplier = 0.9
 
     def power(self, left, right=None):
 
@@ -46,11 +46,11 @@ class MotorDriver:
         print("updated MOTOR POWER VALUE:", left, right)
 
         # TODO Check if the lines below are the exact same thing
-        self.motor_board.motors[0].power = self.left_sign * left
-        self.motor_board.motors[1].power = self.right_sign * right *0.9
+        self.motor_board.motors[0].power = self.left_multiplier * left
+        self.motor_board.motors[1].power = self.right_multiplier * right
 
-        self.left_power = self.left_sign * left
-        self.right_power = self.right_sign * right * 0.9
+        self.left_power = self.left_multiplier * left
+        self.right_power = self.right_multiplier * right
         
         # Latest motor powers for Kalman filter
         #self.bot.last_uL = left
