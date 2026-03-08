@@ -21,7 +21,7 @@ class RRTStar:
         self.goal_sample_rate = goal_sample_rate
         self.RRT_cell_size = RRT_cell_size
 
-        self.start = Node(*self.convert_RRT(coordinates=start))
+        self.start = Node(*self.convert_RRT(coordinates=(start[0], start[1])))
         self.goal = Node(*self.convert_RRT(coordinates=goal))
         self.node_list = [self.start]
 
