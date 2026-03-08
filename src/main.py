@@ -98,7 +98,7 @@ class LeBotJames:
 
         # return markers, tri_pose, wall_pose, wall_n     
          
-        self.position = utils.pose_estimation(markers) #TODO: Update to average Triangulation, Pose Estimation, & Kalman filter
+        # self.position = utils.pose_estimation(markers) #TODO: Update to average Triangulation, Pose Estimation, & Kalman filter
 
     def is_stuck(self):
         """Check is the robot is stuck"""
@@ -123,25 +123,25 @@ class LeBotJames:
         if dt <= 1e-6:
             dt = 1e-3
 
-        # # Kalman filter updates:
-        # # 1) Sense: get markers and derived pose measurements
-        # markers, tri_pose, wall_pose, wall_n = self.update_objects()
+        # Kalman filter updates:
+        # 1) Sense: get markers and derived pose measurements
+        markers, tri_pose, wall_pose, wall_n = self.update_objects()
 
-        # # 2) Predict+Update UKF using last motor command we actually sent
-        # uL, uR = self.MotorDriver.get_powers() if self.MotorDriver else (0.0, 0.0)
-        # localisation_tick(
-        #     self.localiser,
-        #     uL=uL,
-        #     uR=uR,
-        #     dt=self.delta_time,
-        #     triangulation_pose=tri_pose,
-        #     wall_pose=wall_pose,
-        #     wall_marker_count=wall_n
-        # )
+        # 2) Predict+Update UKF using last motor command we actually sent
+        uL, uR = self.MotorDriver.get_powers() if self.MotorDriver else (0.0, 0.0)
+        localisation_tick(
+            self.localiser,
+            uL=uL,
+            uR=uR,
+            dt=self.delta_time,
+            triangulation_pose=tri_pose,
+            wall_pose=wall_pose,
+            wall_marker_count=wall_n
+        )
 
-        # # 3) Output pose estimate every tick
-        # self.position = self.localiser.pose()
-        # print(self.position)
+        # 3) Output pose estimate every tick
+        self.position = self.localiser.pose()
+        print(self.position)
 
         if not self.current_process:
             try:
