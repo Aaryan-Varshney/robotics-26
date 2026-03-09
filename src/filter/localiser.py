@@ -54,9 +54,12 @@ class UKFLocaliser:
 
         This is the placeholder you will replace once you fit a function from data.
         """
-        v_cmd = self.cfg.k_v * 0.5 * (uL + uR)
-        om_cmd = self.cfg.k_om * (uR - uL)
-        return v_cmd, om_cmd
+        average_power = (uL + uR) / 2
+        power_diff = uR - uL
+        lin_vel_est = lin_velocity_function(average_power)
+        ang_vel_est = 0
+        
+        return lin_vel_est, ang_vel_est
 
     def motion_model(self, x: np.ndarray, uL: float, uR: float, dt: float) -> np.ndarray:
         """

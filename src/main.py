@@ -53,29 +53,15 @@ class LeBotJames:
         """Generates the processes to run"""
         #TODO: Complete Function (perhaps have different stragies that we can choose from?)
 
-        # yield process.FindMarker(self, marker_ids=[141])
-        # self.bot.sleep(0.5)
-        # yield process.Align(self, marker_id=141)
-        # self.bot.sleep(0.5)
-        # yield process.Move(self, marker_id=141, separation=1300)
-        # self.bot.sleep(0.5)
-        # yield process.Align(self, marker_id=141)
-        # self.bot.sleep(0.5)
-        # yield process.DumbMove(self, dist=1400)
-        # self.bot.sleep(0.5)
-        # yield process.FindMarker(self, marker_ids=[9])
-        # self.bot.sleep(0.5)
-        # yield process.Align(self, marker_id=9)
-        # self.bot.sleep(0.5)
-        # yield process.Move(self, marker_id=9, separation=1300)
-        # self.bot.sleep(0.5)
-        # yield process.Align(self, marker_id=9)
-        # self.bot.sleep(0.5)
-        # yield process.DumbMove(self, dist=1000)
-
-        while True:
-            yield process.TestProcess(self)
-        
+        self.bot.sleep(2)
+        markers = self.bot.camera.see()
+        box_markers = [m for m in markers if m.id in constants.SAMPLES.SAMPLE_IDS]
+        nearest_box = min(box_markers, key=lambda m: m.position.distance) if box_markers else None
+        nearest_box = None
+        if nearest_box:
+            print(nearest_box.id)
+            yield process.Move(self, marker_id = nearest_box.id, separation=400)#separation=constants.MOTORS.ALIGNMENT_DISTANCE)
+        yield process.DumbMove(self, theta=0.42, dist=1400)
         pass
 
     def update_objects(self):
@@ -87,42 +73,48 @@ class LeBotJames:
         for marker in markers:
             self.objects[marker.id] = marker
 
-        # # Measurements for the UKF:
-        # wall_pose = None
-        # wall_n = 0
-        
-        # TODO: Add Kalman filter to each of the following
-        num_wall_markers = count_wall_markers(markers)
-        if num_wall_markers >= 2: # Averages Triangulation, Pose, and Kalman Filter
-            self.position = utils.average_positions(
-                utils.pose_estimation(markers),
-                utils.triangulation(markers))
-        elif num_wall_markers == 1: # Averages Pose and Kalman Filter
-            self.position = utils.average_positions(
-                utils.pose_estimation(markers))
-        else: # Just Kalman Filter
-            self.position = (None, None, None)
-         
-    def is_stuck(self):
-        """Check is the robot is stuck"""
-        #TODO: Complete Function
-        return False
+        # Measurements for the UKF:
+        wall_pose = None
+        tri_pose = None
+        wall_n = 0
+
+        # Only run pose_estimation if we can see wall markers
+        wall_n = count_wall_markers(markers)
+        print(f"Wall Markers Detected: {wall_n}")
+        if wall_n > 1:
+            wall_pose = utils.pose_estimation(markers)
+            # Triangulation not wired yet
+            tri_pose = utils.triangulation(markers)
+        elif wall_n > 0:
+            wall_pose = utils.pose_estimation(markers)
+
+        return markers, tri_pose, wall_pose, wall_n
     
-    def tick(self):
-        """Called every tick"""
-
-        self.update_objects() #TODO: Getting StopIteration errors
-        self.stuck = self.is_stuck()
-
-        if self.stuck:
-            #TODO: Perform actions to unstick robot
-            pass
+    def update_position(self, dt):
+        # TODO Handle case where dt is 0 (initial position calculation) - maybe just skip the predict step and only do the update with the pose measurements, since we don't have any motor movement to predict with?
+        if dt == 0:
+            # Just do the update step with the pose measurements (if available)
+            # markers, tri_pose, wall_pose, wall_n = self.update_objects()
+            # if tri_pose is not None or wall_pose is not None:
+            #     localisation_tick(
+            #         self.localiser,
+            #         uL=0.0,
+            #         uR=0.0,
+            #         dt=1e-3, # dummy small dt since we're not actually moving
+            #         triangulation_pose=tri_pose,
+            #         wall_pose=wall_pose,
+            #         wall_marker_count=wall_n
+            #     )
+            #     self.position = self.localiser.pose()
+            #     print("INITIAL POSITION CALCULATION:", self.position)
+            # else:
+            #     print("No pose measurements available for initial position calculation!")
+            # return self.position
+            markers = self.bot.camera.see()
+            self.position = utils.triangulation(markers)
+            print("INITIAL POSITION CALCULATION (TRIANGULATION ONLY):", self.position)
+            return self.position
         
-        self.current_time = self.bot.time()
-        self.delta_time = self.current_time - self.previous_time
-
-        # Guard dt for first tick / weird timing
-        dt = float(self.delta_time)
         if dt <= 1e-6:
             dt = 1e-3
 
@@ -144,7 +136,23 @@ class LeBotJames:
 
         # 3) Output pose estimate every tick
         self.position = self.localiser.pose()
-        print(self.position)
+        print("CURRENT POSITION CALCULATION:", self.position)
+        return self.position
+    
+    def tick(self):
+        """Called every tick"""
+
+        self.update_objects() #TODO: Getting StopIteration errors
+        self.stuck = self.is_stuck()
+
+        if self.stuck:
+            #TODO: Perform actions to unstick robot
+            pass
+        
+        self.current_time = self.bot.time()
+        self.delta_time = self.current_time - self.previous_time
+
+        self.update_position(self.delta_time)
 
         if not self.current_process:
             try:
@@ -161,3 +169,8 @@ class LeBotJames:
             self.current_process = None
         
         self.previous_time = self.current_time
+    
+    def is_stuck(self):
+        """Check is the robot is stuck"""
+        #TODO: Complete Function
+        return False

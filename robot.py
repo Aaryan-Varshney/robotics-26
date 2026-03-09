@@ -52,7 +52,10 @@ def ChalkToss(existing = None):
     # bot.ServoDriver = ServoDriver(bot.bot)
 
     print("STATUS >> drivers initialised!")
-
+    
+    if bot.position == None:
+        print("STATUS >> calculating initial position...")
+        bot.update_position(0) # Initial position calculation (if not pre-loaded in the main.py file), called with dt=0 since it's the start
     return bot
 
 

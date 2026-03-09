@@ -171,7 +171,8 @@ class SAMPLES:
 
     ACIDIC_IDS = list(range(100, 140)) # red
     BASIC_IDS = list(range(140, 180)) # blue
-
+    SAMPLE_IDS = list(range(100, 180)) # all
+    
     ACIDIC_POSITIONS = array([
         (1,-1), (-1, -1), (-1,1), (1,1), (0.5, 0), (0, 0.5), (-0.5, 0), (0, -0.5)
     ])

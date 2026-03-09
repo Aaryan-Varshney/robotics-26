@@ -30,6 +30,15 @@ def ensure_spd(P: np.ndarray, eps: float = 1e-9) -> np.ndarray:
     P = 0.5 * (P + P.T)
     return P + np.eye(P.shape[0]) * eps
 
+def lin_velocity_function(avg_power):
+    # y = mx + c
+    m = 1.40
+    c = -0.11
+    return m * avg_power + c
+
+def ang_velocity_function(power_diff):
+    pass
+
 # ============================================================
 # Student Robotics integration helpers (no hard dependency)
 # ============================================================
