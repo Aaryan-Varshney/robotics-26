@@ -196,8 +196,6 @@ class DumbMove(Process):
         Positive theta means turn right, negative means turn left
         If more than 1 are specified, they are executed in the order of theta, dist, time
         """
-        # dist in m, theta in radians, positive for right, negative for left
-        # removed time parameter - re-introduce if necessary but I doubt it
         self.bot = bot
         self.dist = dist
         self.theta = theta
@@ -205,40 +203,62 @@ class DumbMove(Process):
         
     def tick(self):
         start_time = self.bot.bot.time()
+        curr_time = start_time
+        prev_time = start_time
+        sleep_dt = 0.05
         
         if self.theta is not None:
+            start_time = self.bot.bot.time()
+            curr_time = start_time
+            prev_time = start_time
+            
             self.theta = (self.theta + np.pi) % (2*np.pi) - np.pi # wraps to (-pi, pi] if it isn't already
             multiplier = 1 if self.theta > 0 else -1 # 1 for turning right, -1 for turning left
             turn_time = calculate_turn_time(self.theta)
             if not turn_time:
                 turn_time=0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT, multiplier * -MOTORS.MOTOR_CONSTANT)
-            self.bot.bot.sleep(turn_time)
-            # while self.bot.bot.time() - start_time < turn_time:
-            #     self.bot.update_obects()
-            #     self.bot.sleep(0.05)
-                # Sleep just to stop any issues regarding too many things going on
+            
+            # self.bot.bot.sleep(turn_time)
+            
+            while curr_time - start_time < turn_time:
+                self.bot.bot.sleep(sleep_dt)
+                self.bot.update_position(curr_time - prev_time) # dt since last update
+                prev_time = curr_time
+                curr_time = self.bot.bot.time()
 
         if self.dist is not None:
+            start_time = self.bot.bot.time()
+            curr_time = start_time
+            prev_time = start_time
+            
             multiplier = 1 if self.dist > 0 else -1 # determines forward or backwards
             drive_time = calculate_drive_time(abs(self.dist)) # power not build, could remove power built thing from the util functions
             if not drive_time:
                 drive_time = 0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT)
-            self.bot.bot.sleep(drive_time)
-            # while self.bot.bot.time() - start_time < drive_time:
-            #     self.bot.update_objects()
-            #     self.bot.sleep(0.05)
-                # Sleep just to stop any issues regarding too many things going on
+            # self.bot.bot.sleep(drive_time)
+
+            while curr_time - start_time < drive_time:
+                self.bot.bot.sleep(sleep_dt)
+                self.bot.update_position(curr_time - prev_time) # dt since last update
+                prev_time = curr_time
+                curr_time = self.bot.bot.time()
 
         if self.time is not None:
+            start_time = self.bot.bot.time()
+            curr_time = start_time
+            prev_time = start_time
+            
             time = abs(time)
             self.bot.MotorDriver.power(MOTORS.MOTOR_CONSTANT)
-            self.bot.bot.sleep(time)
-            # while self.bot.bot.time() - start_time < self.time:
-            #     self.bot.update_objects()
-            #     self.bot.sleep(0.05)
-                # Sleep just to stop any issues regarding too many things going on
+            # self.bot.bot.sleep(time)
+            
+            while curr_time - start_time < time:
+                self.bot.bot.sleep(sleep_dt)
+                self.bot.update_position(curr_time - prev_time) # dt since last update
+                prev_time = curr_time
+                curr_time = self.bot.bot.time()
             
     def done(self):
         return True
@@ -332,7 +352,7 @@ class MoveUltrasound(Process):
     def complete(self):
         self.bot.MotorDriver.power(0)
         self.bot.bot.sleep(0.5)
-        return None # TODO check the return on this and dumbmove in complete
+        return None
 
 class TestProcess(Process):
     
