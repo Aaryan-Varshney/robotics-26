@@ -290,9 +290,24 @@ class SmartMove(Process):
                 self.step_length = RRT.STEP_SIZE
 
         self.grid = update_RRT_grid(RRT.CELL_SIZE, current_grid = self.grid, current_coordinates=self.current_coordinates, objects = self.bot.objects)
-        RRT = RRTStar(self.current_coordinates, self.target_coordinates, self.grid,
+        RRTClass = RRTStar(self.current_coordinates, self.target_coordinates, self.grid,
                      self.step_length, RRT.MAX_ITERATIONS, RRT.ACCEPTANCE_RANGE, RRT.SEARCH_RADIUS, RRT.GOAL_SAMPLE_RATE, RRT.CELL_SIZE)
 
+        wasSuccessful = RRTClass.plan()
+        if wasSuccessful:
+            path = RRTClass.path
+            self.next_checkpoint = path[0]
+            dist = distance(self.current_coordinates[:-1], self.next_checkpoint)
+            angle = calculate_angle_to_coord(self.next_checkpoint, self.current_coordinates)
+
+            drive_power = round(power_function(dist), 3)
+            angle_power = angle_function(angle)
+
+            motor_power = (drive_power + angle_power[0], drive_power - angle_power[1])
+            self.bot.MotorDriver.power(*motor_power)
+            self.bot.bot.sleep(0.5) # TODO: Check if this sleep time is good for updating position and not being too laggy
+
+        # TODO: else, move same direction as last time?
 
 
     def done(self):
