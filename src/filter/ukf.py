@@ -147,17 +147,17 @@ class UKF:
 @dataclass
 class LocaliserConfig:
     # UKF parameters (good defaults for robotics)
-    alpha: float = 1e-2
+    alpha: float = 0.3
     beta: float = 2.0
     kappa: float = 0.0
 
     # Process noise standard deviations (per tick, roughly)
     # Tune these! Start conservative (bigger) then reduce.
-    sigma_x: float = 0.03     # m
-    sigma_y: float = 0.03     # m
-    sigma_theta: float = 0.04 # rad
-    sigma_v: float = 0.30     # m/s
-    sigma_omega: float = 0.80 # rad/s
+    sigma_x: float = 0.06     # m
+    sigma_y: float = 0.06     # m
+    sigma_theta: float = 0.08 # rad
+    sigma_v: float = 0.45     # m/s
+    sigma_omega: float = 1.00 # rad/s
 
     # Simple motor model gains
     # v_cmd ≈ k_v * (uL+uR)/2
@@ -177,8 +177,8 @@ class LocaliserConfig:
     meas_sigma_theta: float = 0.18  # rad
 
     # If you want to trust triangulation more than wall-pose, you can scale its R down:
-    triangulation_R_scale: float = 0.6   # <1 means "trust more"
-    wallpose_R_scale: float = 1.0        # ~1 means baseline
+    triangulation_R_scale: float = 0.3   # <1 means "trust more"
+    wallpose_R_scale: float = 0.7        # ~1 means baseline
 
 
 @dataclass

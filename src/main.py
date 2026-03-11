@@ -52,7 +52,8 @@ class LeBotJames:
     def process_generator(self):
         """Generates the processes to run"""
         #TODO: Complete Function (perhaps have different stragies that we can choose from?)
-
+        
+        """
         self.bot.sleep(2)
         markers = self.bot.camera.see()
         box_markers = [m for m in markers if m.id in constants.SAMPLES.SAMPLE_IDS]
@@ -62,6 +63,9 @@ class LeBotJames:
             print(nearest_box.id)
             yield process.Move(self, marker_id = nearest_box.id, separation=400)#separation=constants.MOTORS.ALIGNMENT_DISTANCE)
         yield process.DumbMove(self, theta=0.42, dist=1400)
+        """
+        yield process.Move(self, marker_id = 171, separation=400)
+        yield process.DumbMove(self, theta=np.pi/4, dist=1000)
         pass
 
     def update_objects(self):
@@ -91,28 +95,16 @@ class LeBotJames:
         return markers, tri_pose, wall_pose, wall_n
     
     def update_position(self, dt):
-        # TODO Handle case where dt is 0 (initial position calculation) - maybe just skip the predict step and only do the update with the pose measurements, since we don't have any motor movement to predict with?
         if dt == 0:
-            # Just do the update step with the pose measurements (if available)
-            # markers, tri_pose, wall_pose, wall_n = self.update_objects()
-            # if tri_pose is not None or wall_pose is not None:
-            #     localisation_tick(
-            #         self.localiser,
-            #         uL=0.0,
-            #         uR=0.0,
-            #         dt=1e-3, # dummy small dt since we're not actually moving
-            #         triangulation_pose=tri_pose,
-            #         wall_pose=wall_pose,
-            #         wall_marker_count=wall_n
-            #     )
-            #     self.position = self.localiser.pose()
-            #     print("INITIAL POSITION CALCULATION:", self.position)
-            # else:
-            #     print("No pose measurements available for initial position calculation!")
-            # return self.position
             markers = self.bot.camera.see()
-            self.position = utils.triangulation(markers)
-            print("INITIAL POSITION CALCULATION (TRIANGULATION ONLY):", self.position)
+            if len(markers) > 1:
+                self.position = utils.triangulation(markers)
+                print("INITIAL POSITION CALCULATION (TRIANGULATION):", self.position)
+            elif len(markers) == 1:
+                self.position = utils.pose_estimation(markers)
+                print("INITIAL POSITION CALCULATION (POSE ESTIMATION):", self.position)
+            else:
+                print('URGENT - NO MARKERS DETECTED FOR INITIAL POSITION CALCULATION!!!')
             return self.position
         
         if dt <= 1e-6:
@@ -136,7 +128,7 @@ class LeBotJames:
 
         # 3) Output pose estimate every tick
         self.position = self.localiser.pose()
-        print("CURRENT POSITION CALCULATION:", self.position)
+        print("POSITION CALCULATION:", self.position)
         return self.position
     
     def tick(self):

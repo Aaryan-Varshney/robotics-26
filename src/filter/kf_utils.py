@@ -25,10 +25,16 @@ def angle_mean(values: np.ndarray, weights: np.ndarray) -> float:
     c = float(np.sum(weights * np.cos(values)))
     return math.atan2(s, c)
 
-def ensure_spd(P: np.ndarray, eps: float = 1e-9) -> np.ndarray:
-    """Make matrix symmetric and (numerically) SPD by adding a small diagonal."""
+def ensure_spd(P: np.ndarray, eps: float = 1e-8) -> np.ndarray:
+    P = np.asarray(P, dtype=float)
     P = 0.5 * (P + P.T)
-    return P + np.eye(P.shape[0]) * eps
+
+    eigvals, eigvecs = np.linalg.eigh(P)
+    eigvals = np.maximum(eigvals, eps)
+
+    P = eigvecs @ np.diag(eigvals) @ eigvecs.T
+    P = 0.5 * (P + P.T)
+    return P
 
 def lin_velocity_function(avg_power):
     # y = mx + c
