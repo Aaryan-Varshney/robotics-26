@@ -159,10 +159,10 @@ class FindMarker(Process):
 
         # TODO: Time 1 revolution (at power), if bot does 1 revolution, spin again at a smaller power, else give up
         self.bot.MotorDriver.power(0.2, -0.2)
-        self.bot.bot.sleep(0.75)
-        #self.bot.bot.sleep(1) very good before
-        self.bot.MotorDriver.power(0)
-        self.bot.bot.sleep(1)
+        # self.bot.bot.sleep(0.75)
+        # #self.bot.bot.sleep(1) very good before
+        # self.bot.MotorDriver.power(0)
+        # self.bot.bot.sleep(1)
         
         
     def done(self):
