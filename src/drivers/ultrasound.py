@@ -7,12 +7,13 @@ class UltrasoundDriver:
             self.arduino = bot.arduino
         
             # TODO: Change to 2026 Pin Values
-            self.front_pins = (2, 3)
-            self.left_pins = (4, 5)
-            self.right_pins = (6, 7)
-            self.back_pins = (8, 9)
+            self.front_pins = (9, 10)
+            # self.left_pins = (4, 5)
+            # self.right_pins = (6, 7)
+            # self.back_pins = (8, 9)
 
-            self.pins_list = [self.front_pins, self.left_pins, self.right_pins, self.back_pins]
+            # self.pins_list = [self.front_pins, self.left_pins, self.right_pins, self.back_pins]
+            self.pins_list = [self.front_pins]
             
             for couple in self.pins_list:
                 self.arduino.pins[couple[0]].mode = OUTPUT
