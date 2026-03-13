@@ -32,12 +32,11 @@ class Process(ABC):
     
 class Move(Process):
     """Takes in the bot, and the marker_id to drive to, and whether we are picking it up (defaults to True)"""
-    def __init__(self, bot, marker_id, separation = 100, picking=True): # TODO: Change seperation to constant value
+    def __init__(self, bot, marker_id, separation = 100): # TODO: Change seperation to constant value
         
         self.bot = bot
         self.marker_id = marker_id
         self.separation = separation
-        self.picking = picking
 
         self.seen_once = False
         self.missing_iterations = 0
@@ -127,7 +126,7 @@ class Align(Process):
 
         if self.missing_iterations == 0:
 
-            if abs(self.target.position.horizontal_angle) <= CAMERA.ACCEPTANCE_RANGE: # TODO : Is this criteria too harsh (in order to choose whether to factor in horizontal angle)
+            if abs(self.target.position.horizontal_angle) <= CAMERA.ACCEPTANCE_RANGE:
                 self.completed = True
                 print("ALIGNED")
                 return True
@@ -145,25 +144,23 @@ class Align(Process):
         return self.completed
 
 class FindMarker(Process):
-    # TODO: TURNING ONE MORE TIME THAN IT SHOULD- URGENT FIX
     def __init__(self, bot, marker_ids):
         self.bot = bot
         self.marker_ids = marker_ids
         self.complete_ret = None
 
-        # TODO: maybe check bot position to see which way to rotate (to avoid wall)
-        
-        # TODO: These values (and in align work well on Hinton carpets -> test on comp material)
-        
+        self.direction_to_turn = -1 # defaults left
+        if (self.bot.position is not None):
+            self.direction_to_turn = np.sign(calculate_angle_to_coord((0, 0), self.bot.position))
+
     def tick(self):
 
-        # TODO: Time 1 revolution (at power), if bot does 1 revolution, spin again at a smaller power, else give up
-        self.bot.MotorDriver.power(0.2, -0.2)
+        find_marker_power = 0.2
+        self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
         # self.bot.bot.sleep(0.75)
         # #self.bot.bot.sleep(1) very good before
         # self.bot.MotorDriver.power(0)
         # self.bot.bot.sleep(1)
-        
         
     def done(self):
         
@@ -307,7 +304,8 @@ class SmartMove(Process):
             self.bot.MotorDriver.power(*motor_power)
             self.bot.bot.sleep(0.5) # TODO: Check if this sleep time is good for updating position and not being too laggy
 
-        # TODO: else, move same direction as last time?
+        else:
+            self.bot.bot.sleep(0.5)
 
 
     def done(self):
@@ -316,7 +314,7 @@ class SmartMove(Process):
             self.is_complete = True
             return True
         
-        # add additional criteria , e.g. a timeout?
+        # TODO: add additional criteria , e.g. a timeout?
 
         return False
     

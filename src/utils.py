@@ -395,8 +395,6 @@ def initialise_RRT_grid(RRT_cell_size):
     grid = np.zeros((num_cells, num_cells), dtype=int)
     XX, YY = np.meshgrid(x_centers, y_centers)
 
-    # TODO: will the restriction mean that the robot may want to ride along edge of centre?
-    # --> Inflate restrictions to add leeway
     central_area_mask = (np.abs(XX) <= (CENTRE.LENGTH / 2)) & (np.abs(YY) <= (CENTRE.LENGTH / 2))
     grid[central_area_mask] = 1
 

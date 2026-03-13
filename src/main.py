@@ -134,12 +134,34 @@ class LeBotJames:
     def tick(self):
         """Called every tick"""
 
-        self.update_objects() #TODO: Getting StopIteration errors
-        self.stuck = self.is_stuck()
+        self.update_objects()
+        self.stuck = self.is_stuck() and False
 
         if self.stuck:
-            #TODO: Perform actions to unstick robot
-            pass
+
+            # TODO: Test?
+            
+            # Reverse
+            temp_process = process.DumbMove(self, theta=0, dist=-200)
+            while not temp_process.done():
+                temp_process.tick()
+            temp_process.complete()
+
+            # Turn
+            temp_process = process.DumbMove(self, theta=np.pi/4, dist=0)
+            while not temp_process.done():
+                temp_process.tick()
+            temp_process.complete()
+
+            # Wiggle
+            wiggle_one = process.DumbMove(self, theta=np.pi/4, dist=0)
+            wiggle_two = process.DumbMove(self, theta=-np.pi/4, dist=0)
+            for _ in range(10):
+                wiggle_one.tick()
+                wiggle_two.tick()
+            wiggle_one.complete()
+            wiggle_two.complete()
+
         
         self.current_time = self.bot.time()
         self.delta_time = self.current_time - self.previous_time
