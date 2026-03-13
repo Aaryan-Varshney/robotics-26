@@ -345,10 +345,13 @@ class SimPickPlace(Process):
         return True
 
 class MoveUltrasound(Process):
-    def __init__(self, bot, dist):
+    def __init__(self, bot, sep=MOTORS.ULTRASOUND_STOPPING_DISTANCE):
+        """
+        Takes in the bot and the separation from the front of the ultrasound to stop at
+        """
         # TODO define a constant for the stopping distance to pick a sample
         self.bot = bot
-        self.stopping_dist = dist
+        self.stopping_dist = sep
         self.log = []
         self.complete_ret = False # TODO See if this is required
         
@@ -361,13 +364,72 @@ class MoveUltrasound(Process):
         
         if dist <= self.stopping_dist and dist != 0:
             return True
-        # add other if statements as required to return True
+        # add other criteria for returning True such as no change in distance for several iterations
         return False
     
     def complete(self):
         self.bot.MotorDriver.power(0)
         self.bot.bot.sleep(0.5)
         return None
+
+class FindMoveGen(Process):
+    def __init__(self, bot, marker_id):
+        self.bot = bot
+        self.marker_id = marker_id
+        self.complete_ret = None
+
+        self.start_time = self.bot.bot.time()
+        self.previous_time = self.bot.bot.time()
+
+        self.process_gen = self.process_generator()  # <- Keep a persistent generator
+        self.current_process = None
+        self.is_complete = False
+
+    def process_generator(self):
+        print('GENERATOR STARTED - aligning')
+        yield FindMarker(self.bot, self.marker_id)
+        print('FindMarker finished')
+        self.bot.bot.sleep(0.5)
+        print('Starting Move')
+        yield Move(self.bot, self.marker_id, separation=500)
+        print('Move finished')
+        self.bot.bot.sleep(0.5)
+        yield Align(self.bot, self.marker_id)
+        print('Align finished')
+        self.bot.bot.sleep(0.5)
+        print('Starting Move Ultrasound')
+        yield MoveUltrasound(self.bot)
+        print('Move Ultrasound finished')
+        self.bot.bot.sleep(0.5)
+
+    def tick(self):
+        self.current_time = self.bot.bot.time()
+        self.delta_time = self.current_time - self.previous_time
+
+        self.bot.update_position(self.delta_time) # Updates position since the last tick
+        # Check if we have to do this here because we only tick on the outside once while in this process
+        
+        if not self.current_process:
+            try:
+                self.current_process = next(self.process_gen)
+                self.is_complete = False
+            except StopIteration:
+                print("STATUS >> all processes in PickPalletGen process generator complete")
+                self.is_complete = True
+                return
+            
+        self.current_process.tick()
+        if self.current_process.done():
+            self.current_process.complete()
+            self.current_process = None
+        
+        self.previous_time = self.current_time
+    
+    def done(self):
+        return self.is_complete
+
+    def complete(self):
+        self.bot.motors.power(0)
 
 class TestProcess(Process):
     
