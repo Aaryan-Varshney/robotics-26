@@ -64,9 +64,20 @@ class LeBotJames:
             yield process.Move(self, marker_id = nearest_box.id, separation=400)#separation=constants.MOTORS.ALIGNMENT_DISTANCE)
         yield process.DumbMove(self, theta=0.42, dist=1400)
         """
-        yield process.Move(self, marker_id = 171, separation=400)
-        yield process.DumbMove(self, theta=np.pi/4, dist=1000)
-        pass
+        yield process.Move(self, marker_id=141,separation=500)
+        self.bot.sleep(1)
+        yield process.MoveUltrasound(self)
+        self.bot.sleep(1)
+        yield process.FindMarker(self, marker_ids=[9])
+        self.bot.sleep(1)
+        yield process.Align(self, marker_id=9)
+        self.bot.sleep(1)
+        yield process.Move(self, marker_id=9, separation=400)
+        print('YIPPEE')
+        # yield process.FindMarker(self, marker_ids=[9])
+        # yield process.Move(self, marker_id = 171, separation=400)
+        # yield process.DumbMove(self, theta=np.pi/4, dist=1000)
+        
 
     def update_objects(self):
         """Update objects the robot can see"""
@@ -166,7 +177,7 @@ class LeBotJames:
         self.current_time = self.bot.time()
         self.delta_time = self.current_time - self.previous_time
 
-        self.update_position(self.delta_time)
+        # self.update_position(self.delta_time)
 
         if not self.current_process:
             try:

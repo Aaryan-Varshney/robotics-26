@@ -150,17 +150,20 @@ class FindMarker(Process):
         self.complete_ret = None
 
         self.direction_to_turn = -1 # defaults left
-        if (self.bot.position is not None):
-            self.direction_to_turn = np.sign(calculate_angle_to_coord((0, 0), self.bot.position))
+        # if (self.bot.position is not None):
+        #     self.direction_to_turn = np.sign(calculate_angle_to_coord((0, 0), self.bot.position))
+        # if self.direction_to_turn == 0:
+        #     self.direction_to_turn = -1
+
 
     def tick(self):
 
-        find_marker_power = 0.2
+        find_marker_power = 0.20
         self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
-        # self.bot.bot.sleep(0.75)
-        # #self.bot.bot.sleep(1) very good before
-        # self.bot.MotorDriver.power(0)
-        # self.bot.bot.sleep(1)
+        self.bot.bot.sleep(0.75)
+        #self.bot.bot.sleep(1) very good before
+        self.bot.MotorDriver.power(0)
+        self.bot.bot.sleep(1)
         
     def done(self):
         
@@ -343,7 +346,7 @@ class SimPickPlace(Process):
         return True
 
 class MoveUltrasound(Process):
-    def __init__(self, bot, sep=MOTORS.ULTRASOUND_STOPPING_DISTANCE):
+    def __init__(self, bot, sep=80):#sep=MOTORS.ULTRASOUND_STOPPING_DISTANCE):
         """
         Takes in the bot and the separation from the front of the ultrasound to stop at
         """
@@ -358,6 +361,7 @@ class MoveUltrasound(Process):
     
     def done(self):
         dist = self.bot.UltrasoundDriver.read()
+        print(dist)
         self.log.append(dist)
         
         if dist <= self.stopping_dist and dist != 0:
@@ -366,6 +370,7 @@ class MoveUltrasound(Process):
         return False
     
     def complete(self):
+        print(self.log)
         self.bot.MotorDriver.power(0)
         self.bot.bot.sleep(0.5)
         return None
