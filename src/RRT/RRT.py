@@ -217,13 +217,40 @@ class RRTStar:
         )
 
     def generate_final_path(self, goal_node):
-        """Generates final path by backtracking from goal to start"""
+        """Generates final path by backtracking from goal to start, then smooths it."""
         path = []
         node = goal_node
         while node is not None:
             path.append(self.convert_RRT(indices=(node.m, node.n)))
             node = node.parent
-        return path[::-1] # reverses
+        raw_path = path[::-1]
+        return self.smooth_path(raw_path)
+
+    def smooth_path(self, path):
+        if len(path) < 3:
+            return path
+
+        smoothed = [path[0]]
+        anchor = 0
+
+        while anchor < len(path) - 1:
+            furthest = anchor + 1
+            for lookahead in range(anchor + 2, len(path)):
+                anchor_node    = Node(*self.convert_RRT(coordinates=path[anchor]))
+                lookahead_node = Node(*self.convert_RRT(coordinates=path[lookahead]))
+
+                # Euclidean distance in coordinate space between the two waypoints
+                dx = path[lookahead][0] - path[anchor][0]
+                dy = path[lookahead][1] - path[anchor][1]
+                segment_length = np.sqrt(dx**2 + dy**2)
+
+                if segment_length <= self.step_size and self.is_collision_free(anchor_node, lookahead_node):
+                    furthest = lookahead
+
+            smoothed.append(path[furthest])
+            anchor = furthest
+
+        return smoothed
 
 
 class ARENA:

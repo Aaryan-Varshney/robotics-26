@@ -177,7 +177,7 @@ class LeBotJames:
         self.current_time = self.bot.time()
         self.delta_time = self.current_time - self.previous_time
 
-        # self.update_position(self.delta_time)
+        self.update_position(self.delta_time)
 
         if not self.current_process:
             try:

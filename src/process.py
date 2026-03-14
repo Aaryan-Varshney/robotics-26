@@ -277,6 +277,16 @@ class SmartMove(Process):
         self.current_coordinates = self.bot.position
         self.step_length = RRT.STEP_SIZE
 
+        if self.current_coordinates is not None:
+            # Turn to face target
+            angle_to_target = calculate_angle_to_coord(self.target_coordinates, self.current_coordinates)
+            sub_process = DumbMove(self.bot, theta=angle_to_target)
+            while not sub_process.done():
+                sub_process.tick()
+            sub_process.complete()
+
+            self.position = self.bot.position
+
         self.next_checkpoint = None
         self.last_coordinates = None
         self.is_complete = False
@@ -284,10 +294,10 @@ class SmartMove(Process):
     def tick(self):
         self.current_coordinates = self.bot.position
 
-        if (self.last_coordinates is not None) and (self.self.current_coordinates is not None):
-            self.step_length = distance(self.current_coordinates[:-1], self.last_coordinates[:-1])
-            if self.step_length <= 0.01: # TODO: Check if this threshold is good
-                self.step_length = RRT.STEP_SIZE
+        # if (self.last_coordinates is not None) and (self.self.current_coordinates is not None):
+        #     self.step_length = distance(self.current_coordinates[:-1], self.last_coordinates[:-1])
+        #     if self.step_length <= 0.01: # TODO: Check if this threshold is good
+        #         self.step_length = RRT.STEP_SIZE
 
         self.grid = update_RRT_grid(RRT.CELL_SIZE, current_grid = self.grid, current_coordinates=self.current_coordinates, objects = self.bot.objects)
         RRTClass = RRTStar(self.current_coordinates, self.target_coordinates, self.grid,
@@ -295,19 +305,32 @@ class SmartMove(Process):
 
         wasSuccessful = RRTClass.plan()
         if wasSuccessful:
+            print("RRT SUCCESS, PATH FOUND")
             path = RRTClass.path
-            self.next_checkpoint = path[0]
-            dist = distance(self.current_coordinates[:-1], self.next_checkpoint)
+            print("PATH:", path)
+            self.next_checkpoint = path[1]
+            dist = distance(self.current_coordinates[:-1], self.next_checkpoint) * 1000
             angle = calculate_angle_to_coord(self.next_checkpoint, self.current_coordinates)
 
-            drive_power = round(power_function(dist), 3)
+            dist_power = power_function(dist)
             angle_power = angle_function(angle)
 
-            motor_power = (drive_power + angle_power[0], drive_power - angle_power[1])
+            motor_power = (dist_power + angle_power[0], dist_power + angle_power[1])
+
+            print("Current coordinates:", self.current_coordinates)
+            print("Next checkpoint:", self.next_checkpoint)
+            print("DIST:", dist)
+            print("ANGLE:", angle)
+            print("DIST POWER:", dist_power)
+            print("ANGLE POWER:", angle_power)
+            print("Motor power:", motor_power)
+            print("Sleeping!\n")
+
             self.bot.MotorDriver.power(*motor_power)
-            self.bot.bot.sleep(0.5) # TODO: Check if this sleep time is good for updating position and not being too laggy
+            self.bot.bot.sleep(2) # TODO: Check if this sleep time is good for updating position and not being too laggy
 
         else:
+            print("!!! RRT FAILURE, NO PATH FOUND !!!")
             self.bot.bot.sleep(0.5)
 
 
