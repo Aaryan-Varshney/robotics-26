@@ -57,14 +57,14 @@ class MOTORS:
     """Linear acceleration/deceleration of the robot"""
 
     # ANGULAR_VELOCITY = 10 * np.pi /9.5 # rad/s
-    ANGULAR_VELOCITY = 3.45 # rad/s
+    ANGULAR_VELOCITY = 2.30 # rad/s
     """Estimated angular velocity of the robot, trying to account for deceleration"""
 
-    ANGULAR_ACCELERATION = 55 # rad/s^2
-    ANGULAR_DECELERATION = 55 # rad/s^2
+    ANGULAR_ACCELERATION = 20 # rad/s^2
+    ANGULAR_DECELERATION = 20 # rad/s^2
     """Angular acceleration/deceleration of the robot"""
 
-    ULTRASOUND_MOTOR_CONSTANT = 0.20
+    ULTRASOUND_MOTOR_CONSTANT = 0.25
     """Motor power for both motors when driving with ultrasound"""
 
     SLOW_MOTOR_CONSTANT = 0.25
@@ -188,7 +188,7 @@ class RRT:
     CELL_SIZE = 0.05 # metres, size of blocks to split RRT grid into
     ACCEPTANCE_RANGE = 0.25 # metres, radius of 'target zone' around target coordinates
     
-    STEP_SIZE = 0.25 # metres, how far tree extends towards a random sample each iteration
+    STEP_SIZE = 0.15 # metres, how far tree extends towards a random sample each iteration
     MAX_ITERATIONS = 4000
 
     GOAL_SAMPLE_RATE = 0.07 # x100%, percentage of time the goal is sampled instead of a random point
