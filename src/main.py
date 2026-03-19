@@ -18,7 +18,7 @@ class LeBotJames:
             self.bot = existing
 
         self.MotorDriver = None
-        self.ServoDriver = None
+        self.ArmDriver = None
         self.UltrasoundDriver = None
 
         self.zone = self.bot.zone

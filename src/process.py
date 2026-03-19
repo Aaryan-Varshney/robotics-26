@@ -158,12 +158,12 @@ class FindMarker(Process):
 
     def tick(self):
 
-        find_marker_power = 0.20
+        find_marker_power = 0.175
         self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
-        self.bot.bot.sleep(0.75)
-        #self.bot.bot.sleep(1) very good before
-        self.bot.MotorDriver.power(0)
-        self.bot.bot.sleep(1)
+        # self.bot.bot.sleep(0.75)
+        # #self.bot.bot.sleep(1) very good before
+        # self.bot.MotorDriver.power(0)
+        # self.bot.bot.sleep(1)
         
     def done(self):
         
@@ -347,7 +347,25 @@ class SmartMove(Process):
     def complete(self):
         self.bot.MotorDriver.power(0)
         return self.is_complete
-        
+
+class MoveArm(Process):
+    def __init__(self, bot, motion):
+        self.bot = bot
+        self.motion = motion
+    
+    def tick(self):
+        if self.motion == "open":
+            self.bot.ArmDriver.BottomArm.open()
+        if self.motion == "close":
+            self.bot.ArmDriver.BottomArm.close()
+    
+    def done(self):
+        return True
+    
+    def complete(self):
+        self.bot.bot.sleep(0.5)
+        return None
+
 class SimPickPlace(Process):
     def __init__(self, bot, pick=True):
         self.bot = bot
