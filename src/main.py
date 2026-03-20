@@ -18,7 +18,7 @@ class LeBotJames:
             self.bot = existing
 
         self.MotorDriver = None
-        self.ArmDriver = None
+        self.ServoDriver = None
         self.UltrasoundDriver = None
 
         self.zone = self.bot.zone
@@ -64,19 +64,30 @@ class LeBotJames:
             yield process.Move(self, marker_id = nearest_box.id, separation=400)#separation=constants.MOTORS.ALIGNMENT_DISTANCE)
         yield process.DumbMove(self, theta=0.42, dist=1400)
         """
-        yield process.Move(self, marker_id=141,separation=500)
-        self.bot.sleep(1)
-        yield process.MoveUltrasound(self)
-        self.bot.sleep(1)
-        yield process.FindMarker(self, marker_ids=[9])
-        self.bot.sleep(1)
-        yield process.Align(self, marker_id=9)
-        self.bot.sleep(1)
-        yield process.Move(self, marker_id=9, separation=400)
-        print('YIPPEE')
+        # yield process.FindMarker(self, marker_ids=[141])
+        # yield process.Align(self, marker_id=141)
+        # yield process.Move(self, marker_id=141, separation=500)
+        # yield process.MoveArm(self, motion="open")
+        # yield process.DumbMove(self, dist=650)
+        # yield process.MoveArm(self, motion="close")
+
+        yield process.FindMarker(self, marker_ids=[141])
+
+        # yield process.FindMarker(self, marker_ids=[18])
+        # yield process.Align(self, marker_id=18)
+        # yield process.Move(self, marker_id=18, separation=500)
+        # yield process.MoveArm(self, motion="open")
+        # yield process.DumbMove(self, dist=-400)
+        # # yield process.DumbMove(self, theta=)
+        
+        # yield process.FindMarker(self, marker_ids=[141])
+        
+        # yield process.Align(self, marker_id=140)
+        
+        # yield process.Align(self, marker_id=141)
         # yield process.FindMarker(self, marker_ids=[9])
         # yield process.Move(self, marker_id = 171, separation=400)
-        # yield process.DumbMove(self, theta=np.pi/4, dist=1000)
+        # yield process.DumbMove(self, theta=np.pi/3)
         
 
     def update_objects(self):
@@ -95,7 +106,7 @@ class LeBotJames:
 
         # Only run pose_estimation if we can see wall markers
         wall_n = count_wall_markers(markers)
-        print(f"Wall Markers Detected: {wall_n}")
+        # print(f"Wall Markers Detected: {wall_n}")
         if wall_n > 1:
             wall_pose = utils.pose_estimation(markers)
             # Triangulation not wired yet
@@ -110,10 +121,10 @@ class LeBotJames:
             markers = self.bot.camera.see()
             if len(markers) > 1:
                 self.position = utils.triangulation(markers)
-                print("INITIAL POSITION CALCULATION (TRIANGULATION):", self.position)
+                # print("INITIAL POSITION CALCULATION (TRIANGULATION):", self.position)
             elif len(markers) == 1:
                 self.position = utils.pose_estimation(markers)
-                print("INITIAL POSITION CALCULATION (POSE ESTIMATION):", self.position)
+                # print("INITIAL POSITION CALCULATION (POSE ESTIMATION):", self.position)
             else:
                 print('URGENT - NO MARKERS DETECTED FOR INITIAL POSITION CALCULATION!!!')
             return self.position
@@ -139,7 +150,7 @@ class LeBotJames:
 
         # 3) Output pose estimate every tick
         self.position = self.localiser.pose()
-        print("POSITION CALCULATION:", self.position)
+        # print("POSITION CALCULATION:", self.position)
         return self.position
     
     def tick(self):

@@ -154,12 +154,14 @@ class FindMarker(Process):
         #     self.direction_to_turn = np.sign(calculate_angle_to_coord((0, 0), self.bot.position))
         # if self.direction_to_turn == 0:
         #     self.direction_to_turn = -1
+        
+        find_marker_power = 0.18
+        self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
+        
 
 
     def tick(self):
-
-        find_marker_power = 0.175
-        self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
+        pass
         # self.bot.bot.sleep(0.75)
         # #self.bot.bot.sleep(1) very good before
         # self.bot.MotorDriver.power(0)
