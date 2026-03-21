@@ -49,7 +49,7 @@ class Move(Process):
         self.target = self.bot.objects.get(self.marker_id, None)
 
         if self.target:
-            print("CAN SEE TARGET")
+            # print("CAN SEE TARGET")
             self.missing_iterations = 0
             self.seen_once = True
 
@@ -63,8 +63,9 @@ class Move(Process):
     def done(self):
 
         if self.target:
-            print("IN MOVE DONE, VALUE HORIZONTAL ANGLE:", self.target.position.horizontal_angle, ". VALUE Distance:", self.target.position.distance)
-        print("Missing iterations:", self.missing_iterations)
+            pass
+            # print("IN MOVE DONE, VALUE HORIZONTAL ANGLE:", self.target.position.horizontal_angle, ". VALUE Distance:", self.target.position.distance)
+        # print("Missing iterations:", self.missing_iterations)
         
         if self.missing_iterations == 0:
 
@@ -106,7 +107,7 @@ class Align(Process):
         self.target = self.bot.objects.get(self.marker_id, None)
 
         if self.target:
-            print("CAN SEE TARGET")
+            # print("CAN SEE TARGET")
             self.missing_iterations = 0
             self.seen_once = True
 
@@ -204,6 +205,7 @@ class DumbMove(Process):
         self.time = time
         
     def tick(self):
+        print('IN DUMB MOVE TICK')
         start_time = self.bot.bot.time()
         curr_time = start_time
         prev_time = start_time
@@ -225,9 +227,11 @@ class DumbMove(Process):
             
             while curr_time - start_time < turn_time:
                 self.bot.bot.sleep(sleep_dt)
-                self.bot.update_position(curr_time - prev_time) # dt since last update
+                dt = curr_time - prev_time
+                self.bot.update_position(dt) # dt since last update
                 prev_time = curr_time
                 curr_time = self.bot.bot.time()
+            print('TURNED FOR THETA:', self.theta, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', turn_time)
 
         if self.dist is not None:
             start_time = self.bot.bot.time()
@@ -243,9 +247,11 @@ class DumbMove(Process):
 
             while curr_time - start_time < drive_time:
                 self.bot.bot.sleep(sleep_dt)
-                self.bot.update_position(curr_time - prev_time) # dt since last update
+                dt = curr_time - prev_time
+                self.bot.update_position(dt) # dt since last update
                 prev_time = curr_time
                 curr_time = self.bot.bot.time()
+            print('DROVE FOR DIST:', self.dist, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', drive_time)
 
         if self.time is not None:
             start_time = self.bot.bot.time()
