@@ -93,7 +93,6 @@ class Move(Process):
         return self.completed
             
 class Align(Process):
-    
     def __init__(self, bot, marker_id):
         self.bot = bot
         self.marker_id = marker_id
@@ -140,8 +139,8 @@ class Align(Process):
         return False
 
     def complete(self):
-
         self.bot.MotorDriver.power(0)
+        self.bot.bot.sleep(0.25)
         return self.completed
 
 class FindMarker(Process):
@@ -159,8 +158,6 @@ class FindMarker(Process):
         find_marker_power = 0.18
         self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
         
-
-
     def tick(self):
         pass
         # self.bot.bot.sleep(0.75)
@@ -183,14 +180,9 @@ class FindMarker(Process):
     
     def complete(self):
         self.bot.MotorDriver.power(0)
+        self.bot.bot.sleep(0.25)
         return self.complete_ret
             
-class Pick(Process):
-    pass
-
-class Drop(Process):
-    pass
-
 class DumbMove(Process):
     def __init__(self, bot, theta=None, dist=None, time=None):
         """
@@ -371,7 +363,7 @@ class MoveArm(Process):
         return True
     
     def complete(self):
-        self.bot.bot.sleep(0.5)
+        self.bot.bot.sleep(0.25)
         return None
 
 class SimPickPlace(Process):
@@ -395,7 +387,7 @@ class SimPickPlace(Process):
         return True
 
 class MoveUltrasound(Process):
-    def __init__(self, bot, sep=80):#sep=MOTORS.ULTRASOUND_STOPPING_DISTANCE):
+    def __init__(self, bot, sep=MOTORS.ULTRASOUND_STOPPING_DISTANCE):
         """
         Takes in the bot and the separation from the front of the ultrasound to stop at
         """
@@ -410,7 +402,6 @@ class MoveUltrasound(Process):
     
     def done(self):
         dist = self.bot.UltrasoundDriver.read()
-        print(dist)
         self.log.append(dist)
         
         if dist <= self.stopping_dist and dist != 0:
@@ -419,9 +410,8 @@ class MoveUltrasound(Process):
         return False
     
     def complete(self):
-        print(self.log)
         self.bot.MotorDriver.power(0)
-        self.bot.bot.sleep(0.5)
+        self.bot.bot.sleep(0.25)
         return None
 
 class FindMoveGen(Process):
@@ -438,21 +428,17 @@ class FindMoveGen(Process):
         self.is_complete = False
 
     def process_generator(self):
-        print('GENERATOR STARTED - aligning')
+        print('GENERATOR STARTED - finding')
         yield FindMarker(self.bot, self.marker_id)
         print('FindMarker finished')
-        self.bot.bot.sleep(0.5)
         print('Starting Move')
         yield Move(self.bot, self.marker_id, separation=500)
         print('Move finished')
-        self.bot.bot.sleep(0.5)
         yield Align(self.bot, self.marker_id)
         print('Align finished')
-        self.bot.bot.sleep(0.5)
         print('Starting Move Ultrasound')
         yield MoveUltrasound(self.bot)
         print('Move Ultrasound finished')
-        self.bot.bot.sleep(0.5)
 
     def tick(self):
         self.current_time = self.bot.bot.time()

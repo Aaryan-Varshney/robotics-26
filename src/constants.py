@@ -75,7 +75,7 @@ class MOTORS:
     RIGHT_MOTOR_CORRECTION = 0.90
     """Correction factors for the left and right motors"""
 
-    ULTRASOUND_STOPPING_DISTANCE = 35 # mm
+    ULTRASOUND_STOPPING_DISTANCE = 80 # mm
     """The distance that the front ultrasound should read to signal
     that the robot is ready to pick up the pallet"""
 
@@ -192,7 +192,7 @@ class RRT:
     MAX_ITERATIONS = 4000
 
     GOAL_SAMPLE_RATE = 0.07 # x100%, percentage of time the goal is sampled instead of a random point
-    EDGE_CHECK_RESOLUTION = 0.025 # metres, how oftwen an edge is sampled when checking it
+    EDGE_CHECK_RESOLUTION = 0.025 # metres, how often an edge is sampled when checking it
         
     SEARCH_RADIUS = 0.5 # metres, radius around a node to search for nearby nodes to connect to when adding a new node
 
