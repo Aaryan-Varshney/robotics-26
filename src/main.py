@@ -29,6 +29,7 @@ class LeBotJames:
         
         # Kalman filter stuff
         self.localiser = UKFLocaliser() # Initialises the UKF localiser with default parameters
+        self.wall_marker_missing_iterations = 0
         # self.last_uL = 0.0 # Latest left motor power
         # self.last_uR = 0.0 # Latest right motor power
 
@@ -99,22 +100,7 @@ class LeBotJames:
         for marker in markers:
             self.objects[marker.id] = marker
 
-        # Measurements for the UKF:
-        wall_pose = None
-        tri_pose = None
-        wall_n = 0
-
-        # Only run pose_estimation if we can see wall markers
-        wall_n = count_wall_markers(markers)
-        # print(f"Wall Markers Detected: {wall_n}")
-        if wall_n > 1:
-            wall_pose = utils.pose_estimation(markers)
-            # Triangulation not wired yet
-            tri_pose = utils.triangulation(markers)
-        elif wall_n > 0:
-            wall_pose = utils.pose_estimation(markers)
-
-        return markers, tri_pose, wall_pose, wall_n
+        return markers
     
     def update_position(self, dt):
         if dt == 0:
@@ -133,8 +119,26 @@ class LeBotJames:
             dt = 1e-3
 
         # Kalman filter updates:
-        # 1) Sense: get markers and derived pose measurements
-        markers, tri_pose, wall_pose, wall_n = self.update_objects()
+        # 1) Sense: get markers and then derive pose measurements in here
+        markers = self.update_objects()
+        
+        # Measurements for the UKF:
+        wall_pose = None
+        tri_pose = None
+        wall_n = 0
+
+        # Only run pose_estimation if we can see wall markers
+        wall_n = count_wall_markers(markers)
+        if wall_n >= 2:
+            # wall_pose = utils.pose_estimation(markers)
+            # Triangulation not wired yet
+            tri_pose = utils.triangulation(markers)
+            self.wall_marker_missing_iterations = 0
+        elif wall_n == 1:
+            wall_pose = utils.pose_estimation(markers)
+            self.wall_marker_missing_iterations = 0
+        elif wall_n == 0:
+            self.wall_marker_missing_iterations += 1
 
         # 2) Predict+Update UKF using last motor command we actually sent
         uL, uR = self.MotorDriver.get_powers() if self.MotorDriver else (0.0, 0.0)
@@ -150,41 +154,19 @@ class LeBotJames:
 
         # 3) Output pose estimate every tick
         self.position = self.localiser.pose()
-        # print("POSITION CALCULATION:", self.position)
+        print(f"Wall Markers Detected: {wall_n}, wall missing iterations: {self.wall_marker_missing_iterations}")
+        print("POSITION CALCULATION:", self.position)
         return self.position
     
     def tick(self):
         """Called every tick"""
-
         self.update_objects()
         self.stuck = self.is_stuck() and False
 
         if self.stuck:
+            # Moved the un-sticking logic to a separate function for clarity
+            self.un_stick(self) # TODO: Do I need to pass self here?
 
-            # TODO: Test?
-            
-            # Reverse
-            temp_process = process.DumbMove(self, theta=0, dist=-200)
-            while not temp_process.done():
-                temp_process.tick()
-            temp_process.complete()
-
-            # Turn
-            temp_process = process.DumbMove(self, theta=np.pi/4, dist=0)
-            while not temp_process.done():
-                temp_process.tick()
-            temp_process.complete()
-
-            # Wiggle
-            wiggle_one = process.DumbMove(self, theta=np.pi/4, dist=0)
-            wiggle_two = process.DumbMove(self, theta=-np.pi/4, dist=0)
-            for _ in range(10):
-                wiggle_one.tick()
-                wiggle_two.tick()
-            wiggle_one.complete()
-            wiggle_two.complete()
-
-        
         self.current_time = self.bot.time()
         self.delta_time = self.current_time - self.previous_time
 
@@ -210,3 +192,28 @@ class LeBotJames:
         """Check is the robot is stuck"""
         #TODO: Complete Function
         return False
+
+    def un_stick(self):
+        """Tries to un-stick the robot if it is stuck"""
+        # TODO: Test?
+        
+        # Reverse
+        temp_process = process.DumbMove(self, theta=0, dist=-200)
+        while not temp_process.done():
+            temp_process.tick()
+        temp_process.complete()
+
+        # Turn
+        temp_process = process.DumbMove(self, theta=np.pi/4, dist=0)
+        while not temp_process.done():
+            temp_process.tick()
+        temp_process.complete()
+
+        # Wiggle
+        wiggle_one = process.DumbMove(self, theta=np.pi/4, dist=0)
+        wiggle_two = process.DumbMove(self, theta=-np.pi/4, dist=0)
+        for _ in range(10):
+            wiggle_one.tick()
+            wiggle_two.tick()
+        wiggle_one.complete()
+        wiggle_two.complete()

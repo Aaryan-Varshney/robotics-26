@@ -5,6 +5,7 @@ import numpy as np
 
 from src.filter.kf_utils import *
 from src.filter.ukf import *
+from src.constants import ARENA
 
 # ============================================================
 # UKF Localiser (NO SLAM)
@@ -48,18 +49,66 @@ class UKFLocaliser:
     # Motor model + motion model
     # ------------------------
 
-    def motor_to_cmd(self, uL: float, uR: float) -> Tuple[float, float]:
+    def motor_to_cmd(self, power_left: float, power_right: float) -> tuple[float, float]:
         """
-        Convert motor powers to desired (v_cmd, omega_cmd).
+        Convert left and right motor powers to linear and angular velocities.
 
-        This is the placeholder you will replace once you fit a function from data.
-        """
-        average_power = (uL + uR) / 2
-        power_diff = uR - uL
-        lin_vel_est = lin_velocity_function(average_power)
-        ang_vel_est = 0
+        Motor power is in the range [-1, 1] (fraction of full power).
         
-        return lin_vel_est, ang_vel_est
+        Calibration data (from linear regression):
+        Linear velocity  (both motors equal):  v = 1.38915 * p - 0.11375   (m/s)
+        Angular velocity (spin on spot, ±p):   ω = 7.18647 * p - 0.648571  (rad/s)
+        
+        Wheel separation: 2d = 0.32 m  →  d = 0.16 m
+
+        For arbitrary (power_left, power_right):
+        - Average power drives linear motion:      p_avg  = (p_L + p_R) / 2
+        - Differential power drives rotation:      p_diff = (p_R - p_L) / 2
+
+        The spin calibration was taken with each motor at ±p (i.e. a differential
+        of p on each side), so p_diff maps directly into the same ω relationship.
+
+        Dead-zone handling: the calibration intercepts mean the motors have a small
+        dead zone. We apply the affine relationship only when |p| exceeds the
+        dead-zone threshold, and return 0 otherwise.
+
+        Returns:
+            (linear_velocity_m_per_s, angular_velocity_rad_per_s)
+            Positive linear  → forward
+            Positive angular → counter-clockwise (right motor faster)
+        """
+
+        # --- Calibration constants ---
+        V_SLOPE     =  1.38915   # m/s per unit power
+        V_INTERCEPT = -0.11375   # m/s offset
+
+        W_SLOPE     =  7.18647   # rad/s per unit power
+        W_INTERCEPT = -0.648571  # rad/s offset
+
+        DEAD_ZONE   =  0.10      # minimum |power| before motion (≈ -intercept/slope)
+
+        def signed_linear(p: float) -> float:
+            """Apply the linear-velocity calibration curve with dead-zone, preserving sign."""
+            abs_p = abs(p)
+            if abs_p < DEAD_ZONE:
+                return 0.0
+            return (V_SLOPE * abs_p + V_INTERCEPT) * (1 if p >= 0 else -1)
+
+        def signed_angular(p: float) -> float:
+            """Apply the angular-velocity calibration curve with dead-zone, preserving sign."""
+            abs_p = abs(p)
+            if abs_p < DEAD_ZONE:
+                return 0.0
+            return (W_SLOPE * abs_p + W_INTERCEPT) * (1 if p >= 0 else -1)
+
+        # --- Decompose into average and differential ---
+        p_avg  = (power_left + power_right) / 2.0   # drives forward/back
+        p_diff = (power_left - power_right) / 2.0   # drives rotation
+
+        linear_velocity  = signed_linear(p_avg)
+        angular_velocity = signed_angular(p_diff)
+
+        return (linear_velocity, angular_velocity)
 
     def motion_model(self, x: np.ndarray, uL: float, uR: float, dt: float) -> np.ndarray:
         """
@@ -77,7 +126,18 @@ class UKFLocaliser:
         b = self.cfg.om_cmd_smoothing
         v = (1.0 - a) * v + a * v_cmd
         om = (1.0 - b) * om + b * om_cmd
+        #######
 
+        # HARD VELOCITY CLAMPING: Limit to physically reasonable bounds
+        # Your robot's max speed is ~0.43 m/s, so ±2 m/s is a generous upper bound
+        # to account for filter uncertainty without enabling runaway
+
+        v_max = 2.0  # m/s - physical upper bound (reasonable margin over max speed)
+        om_max = 15.0  # rad/s - physical upper bound (generous)
+        
+        v = np.clip(v, -v_max, v_max)
+        om = np.clip(om, -om_max, om_max)
+        ######
         # integrate pose
         th = wrap_angle(th + om * dt)
         px = px + v * math.cos(th) * dt
@@ -101,6 +161,63 @@ class UKFLocaliser:
 
         self.x = x_pred
         self.P = ensure_spd(P_pred + self.Q)
+        
+        #########
+
+        # Debug: warn if velocities or positions are getting large
+        curr_v, curr_om = float(self.x[self.IV]), float(self.x[self.IOM])
+        curr_x, curr_y = float(self.x[self.IX]), float(self.x[self.IY])
+        
+        if abs(curr_v) > 1.5 or abs(curr_om) > 10.0:
+            print(f"[KF-WARN] Unusual velocity: v={curr_v:.3f} m/s, ω={curr_om:.3f} rad/s (motors: {uL:.2f}, {uR:.2f})")
+        
+        if abs(curr_x) > 2.0 or abs(curr_y) > 2.0:
+            print(f"[KF-WARN] Position near bounds: ({curr_x:.3f}, {curr_y:.3f})")
+        
+        
+        #########
+        # Clamp position to arena bounds after prediction
+        self.clamp_pose_to_arena()
+
+    # ------------------------
+    # Measurement validation
+    # ------------------------
+
+    def is_measurement_valid(self, z: np.ndarray, source: str = "pose") -> bool:
+        """
+        Validate a measurement before using it.
+        Rejects measurements that are way outside the arena or inconsistent with current estimate.
+        """
+        # Extract position from measurement
+        meas_x, meas_y = float(z[0]), float(z[1])
+        
+        # Arena bounds with tolerance
+        arena_bound = ARENA.ARENA_HALF_EDGE + 0.5  # 0.5m tolerance beyond arena
+        
+        # Check if position is wildly out of bounds
+        if abs(meas_x) > arena_bound or abs(meas_y) > arena_bound:
+            print(f"[KF] REJECTED measurement {source}: position ({meas_x:.2f}, {meas_y:.2f}) exceeds arena bounds")
+            return False
+        
+        # Check for sudden large jumps from current estimate
+        curr_x, curr_y = float(self.x[self.IX]), float(self.x[self.IY])
+        dist_from_current = math.sqrt((meas_x - curr_x)**2 + (meas_y - curr_y)**2)
+        
+        # If we haven't initiated yet, be more lenient
+        if dist_from_current > 5.0:  # 5m is huge, likely a bad measurement
+            print(f"[KF] REJECTED measurement {source}: jumped {dist_from_current:.2f}m from estimate ({curr_x:.2f}, {curr_y:.2f}) to ({meas_x:.2f}, {meas_y:.2f})")
+            return False
+        
+        return True
+
+    def clamp_pose_to_arena(self) -> None:
+        """
+        Clamp the position estimate to stay within arena bounds.
+        Useful to prevent runaway Kalman filter estimates.
+        """
+        arena_bound = ARENA.ARENA_HALF_EDGE
+        self.x[self.IX] = np.clip(float(self.x[self.IX]), -arena_bound, arena_bound)
+        self.x[self.IY] = np.clip(float(self.x[self.IY]), -arena_bound, arena_bound)
 
     # ------------------------
     # Pose measurement update
@@ -110,8 +227,14 @@ class UKFLocaliser:
         """
         Update with z=[x,y,theta].
         Works for both triangulation and your wall-pose solver.
+        Validates measurement before updating.
         """
         z = np.asarray(meas.z, dtype=float).reshape(3)
+        
+        # Validate measurement before using it
+        if not self.is_measurement_valid(z, source=meas.source):
+            return  # Skip this measurement
+        
         R = np.asarray(meas.R, dtype=float).reshape(3, 3)
 
         def h(x: np.ndarray) -> np.ndarray:
@@ -123,6 +246,9 @@ class UKFLocaliser:
             x_angle_indices=self.x_angle_indices,
             z_angle_indices=[2],
         )
+        
+        # Clamp position to arena bounds after update
+        self.clamp_pose_to_arena()
 
     # ------------------------
     # Convenience: build R from "quality"

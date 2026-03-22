@@ -153,11 +153,12 @@ class LocaliserConfig:
 
     # Process noise standard deviations (per tick, roughly)
     # Tune these! Start conservative (bigger) then reduce.
-    sigma_x: float = 0.06     # m
-    sigma_y: float = 0.06     # m
-    sigma_theta: float = 0.08 # rad
-    sigma_v: float = 0.45     # m/s
-    sigma_omega: float = 1.00 # rad/s
+    # Increased slightly to prevent over-confidence, but velocity clamping prevents runaway
+    sigma_x: float = 0.08     # m (increased from 0.06)
+    sigma_y: float = 0.08     # m (increased from 0.06)
+    sigma_theta: float = 0.10 # rad (increased from 0.08)
+    sigma_v: float = 0.50     # m/s (increased from 0.45) - but clamped in motion_model
+    sigma_omega: float = 1.20 # rad/s (increased from 1.00) - but clamped in motion_model
 
     # Simple motor model gains
     # v_cmd ≈ k_v * (uL+uR)/2
@@ -167,8 +168,9 @@ class LocaliserConfig:
 
     # First-order smoothing of commanded velocities into v/omega
     # (0..1): higher = track command faster (more responsive, noisier)
-    v_cmd_smoothing: float = 0.25
-    om_cmd_smoothing: float = 0.35
+    # INCREASED to make velocities decay faster when motors are 0, preventing runaway
+    v_cmd_smoothing: float = 0.50  # was 0.25 - faster decay to 0 when motor stops
+    om_cmd_smoothing: float = 0.50 # was 0.35 - faster decay to 0 when motor stops
 
     # Measurement noise “floors” for pose sensors (triangulation & wall-pose)
     # You can override per measurement based on quality/marker count.
