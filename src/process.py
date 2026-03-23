@@ -93,7 +93,6 @@ class Move(Process):
         return self.completed
             
 class Align(Process):
-    
     def __init__(self, bot, marker_id):
         self.bot = bot
         self.marker_id = marker_id
@@ -140,8 +139,8 @@ class Align(Process):
         return False
 
     def complete(self):
-
         self.bot.MotorDriver.power(0)
+        self.bot.bot.sleep(0.25)
         return self.completed
 
 class FindMarker(Process):
@@ -159,8 +158,6 @@ class FindMarker(Process):
         find_marker_power = 0.18
         self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
         
-
-
     def tick(self):
         pass
         # self.bot.bot.sleep(0.75)
@@ -183,14 +180,9 @@ class FindMarker(Process):
     
     def complete(self):
         self.bot.MotorDriver.power(0)
+        self.bot.bot.sleep(0.25)
         return self.complete_ret
             
-class Pick(Process):
-    pass
-
-class Drop(Process):
-    pass
-
 class DumbMove(Process):
     def __init__(self, bot, theta=None, dist=None, time=None):
         """
@@ -357,21 +349,28 @@ class SmartMove(Process):
         return self.is_complete
 
 class MoveArm(Process):
-    def __init__(self, bot, motion):
+    def __init__(self, bot, arm, motion):
         self.bot = bot
+        self.arm = arm
         self.motion = motion
     
     def tick(self):
-        if self.motion == "open":
-            self.bot.ArmDriver.BottomArm.open()
-        if self.motion == "close":
-            self.bot.ArmDriver.BottomArm.close()
+        if self.arm == 'bottom':
+            if self.motion == "open":
+                self.bot.ArmDriver.BottomArm.open()
+            if self.motion == "close":
+                self.bot.ArmDriver.BottomArm.close()
+        elif self.arm == 'top':
+            if self.motion == "open":
+                self.bot.ArmDriver.TopArm.open()
+            if self.motion == "close":
+                self.bot.ArmDriver.TopArm.close()        
     
     def done(self):
         return True
     
     def complete(self):
-        self.bot.bot.sleep(0.5)
+        self.bot.bot.sleep(0.25)
         return None
 
 class SimPickPlace(Process):
@@ -395,7 +394,7 @@ class SimPickPlace(Process):
         return True
 
 class MoveUltrasound(Process):
-    def __init__(self, bot, sep=80):#sep=MOTORS.ULTRASOUND_STOPPING_DISTANCE):
+    def __init__(self, bot, sep=MOTORS.ULTRASOUND_STOPPING_DISTANCE):
         """
         Takes in the bot and the separation from the front of the ultrasound to stop at
         """
@@ -404,13 +403,21 @@ class MoveUltrasound(Process):
         self.stopping_dist = sep
         self.log = []
         self.complete_ret = False # TODO See if this is required
+        self.start_time = self.bot.bot.time()
+        self.curr_time = self.start_time
+        self.prev_time = self.start_time
         
     def tick(self):
+        self.curr_time = self.bot.bot.time()
+        dt = self.curr_time - self.prev_time
+        print("DT:", dt)
         self.bot.MotorDriver.power(MOTORS.ULTRASOUND_MOTOR_CONSTANT)
+        self.bot.update_position(dt)
+        self.prev_time = self.curr_time
     
     def done(self):
         dist = self.bot.UltrasoundDriver.read()
-        print(dist)
+        print("DISTANCE:", dist)
         self.log.append(dist)
         
         if dist <= self.stopping_dist and dist != 0:
@@ -419,9 +426,9 @@ class MoveUltrasound(Process):
         return False
     
     def complete(self):
-        print(self.log)
+        print('MOVE ULTRASOUND TOOK TIME', self.curr_time - self.start_time)
         self.bot.MotorDriver.power(0)
-        self.bot.bot.sleep(0.5)
+        self.bot.bot.sleep(0.25)
         return None
 
 class FindMoveGen(Process):
@@ -431,28 +438,25 @@ class FindMoveGen(Process):
         self.complete_ret = None
 
         self.start_time = self.bot.bot.time()
-        self.previous_time = self.bot.bot.time()
+        self.current_time = self.start_time
+        self.previous_time = self.start_time
 
         self.process_gen = self.process_generator()  # <- Keep a persistent generator
         self.current_process = None
         self.is_complete = False
 
     def process_generator(self):
-        print('GENERATOR STARTED - aligning')
+        print('GENERATOR STARTED - finding')
         yield FindMarker(self.bot, self.marker_id)
         print('FindMarker finished')
-        self.bot.bot.sleep(0.5)
         print('Starting Move')
         yield Move(self.bot, self.marker_id, separation=500)
         print('Move finished')
-        self.bot.bot.sleep(0.5)
         yield Align(self.bot, self.marker_id)
         print('Align finished')
-        self.bot.bot.sleep(0.5)
         print('Starting Move Ultrasound')
         yield MoveUltrasound(self.bot)
         print('Move Ultrasound finished')
-        self.bot.bot.sleep(0.5)
 
     def tick(self):
         self.current_time = self.bot.bot.time()
@@ -482,6 +486,30 @@ class FindMoveGen(Process):
 
     def complete(self):
         self.bot.motors.power(0)
+
+class KnockSample(Process):
+    def __init__(self, bot, marker_id, direction=None):
+        """
+        Takes in the bot, the marker_id to knock down, and the direction to turn if known
+        If direction is not known, it will default to turning in the direction of the angle to the marker if the position is known
+        Tries to turn sufficiently to knock the sample off the platform
+        """
+        self.bot = bot
+        self.complete_ret = None
+        self.marker_id = marker_id
+        self.direction = direction
+        
+    def tick(self):
+        markers = self.bot.obects
+        if self.direction is None:
+            pass
+        pass
+    
+    def done(self):
+        pass
+    
+    def complete(self):
+        pass
 
 class TestProcess(Process):
     

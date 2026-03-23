@@ -64,31 +64,29 @@ class LeBotJames:
             print(nearest_box.id)
             yield process.Move(self, marker_id = nearest_box.id, separation=400)#separation=constants.MOTORS.ALIGNMENT_DISTANCE)
         yield process.DumbMove(self, theta=0.42, dist=1400)
-        """
-        # yield process.FindMarker(self, marker_ids=[141])
-        # yield process.Align(self, marker_id=141)
-        # yield process.Move(self, marker_id=141, separation=500)
-        # yield process.MoveArm(self, motion="open")
-        # yield process.DumbMove(self, dist=650)
-        # yield process.MoveArm(self, motion="close")
-
-        yield process.FindMarker(self, marker_ids=[141])
-
-        # yield process.FindMarker(self, marker_ids=[18])
-        # yield process.Align(self, marker_id=18)
-        # yield process.Move(self, marker_id=18, separation=500)
-        # yield process.MoveArm(self, motion="open")
-        # yield process.DumbMove(self, dist=-400)
-        # # yield process.DumbMove(self, theta=)
+        """        
+        # self.bot.sleep(2)
+        # markers = self.bot.camera.see()
+        # box_markers = [m for m in markers if m.id in constants.SAMPLES.SAMPLE_IDS]
+        # nearest_box = min(box_markers, key=lambda m: m.position.distance) if box_markers else None
+        # # nearest_box = None
+        # if nearest_box:
+        #     print(nearest_box.id)
+        #     yield process.Move(self, marker_id = nearest_box.id, separation=300)#separation=constants.MOTORS.ALIGNMENT_DISTANCE)
+        #     yield process.MoveUltrasound(self, sep=150)
+        #     thet = utils.calculate_angle_to_coord(constants.WALLS.WALL_MARKER_POSITIONS[19], self.position)
+        #     print(thet)
+        #     yield process.DumbMove(self, theta=thet * 0.8)
+        #     print("Finished turning towards wall marker hopefully")
+        #     yield process.Move(self, marker_id=19, separation=300)
+        #     print('finished moving towards wall marker hopefully')
+        # else:
+        #     print('No box detected, executing dumb move')
+        #     yield process.DumbMove(self, theta=0.42, dist=1400)
         
-        # yield process.FindMarker(self, marker_ids=[141])
+        # process_list=[process.DumbMove(self, theta=0.2, dist=1400), process.DumbMove(self, dist=1000)]#, process.DumbMove(self, theta=np.pi/4), process.DumbMove(self, dist=-200)]
+        # yield process.CustomGen(self, process_list)
         
-        # yield process.Align(self, marker_id=140)
-        
-        # yield process.Align(self, marker_id=141)
-        # yield process.FindMarker(self, marker_ids=[9])
-        # yield process.Move(self, marker_id = 171, separation=400)
-        # yield process.DumbMove(self, theta=np.pi/3)
         
 
     def update_objects(self):

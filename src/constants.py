@@ -18,16 +18,18 @@ class CAMERA:
     ACCEPTANCE_RANGE = 0.1 # rad
     """Angle in radians which is considered to be straight ahead"""
 
-    CAMERA_HEIGHT = 280 # mm
-    """Height of the camera above the ground"""
+    CAMERA_HEIGHT = 320 # mm
+    """Height of the camera above the ground
+    320 for the real robot and 87.5 for the sim
+    """
 
     CAMERA_DECLINE = 0 # rad
-    """Angle of the camera relative to the horizontal"""
+    """Downwards angle of the camera relative to the horizontal"""
 
     CAMERA_FOV = 0.42 # rad
     """Field of view of the camera"""
 
-    CAMERA_CORRECTION = 0.0807 # rad
+    CAMERA_CORRECTION = 0.0 # rad
     """Correction factor for the camera angle"""
 
 """Constants for robot"""
@@ -75,7 +77,7 @@ class MOTORS:
     RIGHT_MOTOR_CORRECTION = 0.90
     """Correction factors for the left and right motors"""
 
-    ULTRASOUND_STOPPING_DISTANCE = 35 # mm
+    ULTRASOUND_STOPPING_DISTANCE = 80 # mm
     """The distance that the front ultrasound should read to signal
     that the robot is ready to pick up the pallet"""
 
@@ -181,6 +183,9 @@ class SAMPLES:
         (1, 0), (0, 1), (0, -1), (-1, 0), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5)
     ])
     
+    HALF_LENGTH = 65 # mm
+    """Half the length of the sample blocks, which are square"""
+    
 
 """Constants for the Rapidly Exploring Random Trees algorithm"""
 class RRT:
@@ -192,7 +197,7 @@ class RRT:
     MAX_ITERATIONS = 4000
 
     GOAL_SAMPLE_RATE = 0.07 # x100%, percentage of time the goal is sampled instead of a random point
-    EDGE_CHECK_RESOLUTION = 0.025 # metres, how oftwen an edge is sampled when checking it
+    EDGE_CHECK_RESOLUTION = 0.025 # metres, how often an edge is sampled when checking it
         
     SEARCH_RADIUS = 0.5 # metres, radius around a node to search for nearby nodes to connect to when adding a new node
 
