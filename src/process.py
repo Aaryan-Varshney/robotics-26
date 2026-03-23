@@ -223,7 +223,7 @@ class DumbMove(Process):
                 self.bot.update_position(dt) # dt since last update
                 prev_time = curr_time
                 curr_time = self.bot.bot.time()
-            print('TURNED FOR THETA:', self.theta, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', turn_time)
+            # print('TURNED FOR THETA:', self.theta, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', turn_time)
 
         if self.dist is not None:
             start_time = self.bot.bot.time()
@@ -243,7 +243,7 @@ class DumbMove(Process):
                 self.bot.update_position(dt) # dt since last update
                 prev_time = curr_time
                 curr_time = self.bot.bot.time()
-            print('DROVE FOR DIST:', self.dist, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', drive_time)
+            # print('DROVE FOR DIST:', self.dist, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', drive_time)
 
         if self.time is not None:
             start_time = self.bot.bot.time()
@@ -349,15 +349,22 @@ class SmartMove(Process):
         return self.is_complete
 
 class MoveArm(Process):
-    def __init__(self, bot, motion):
+    def __init__(self, bot, arm, motion):
         self.bot = bot
+        self.arm = arm
         self.motion = motion
     
     def tick(self):
-        if self.motion == "open":
-            self.bot.ArmDriver.BottomArm.open()
-        if self.motion == "close":
-            self.bot.ArmDriver.BottomArm.close()
+        if self.arm == 'bottom':
+            if self.motion == "open":
+                self.bot.ArmDriver.BottomArm.open()
+            if self.motion == "close":
+                self.bot.ArmDriver.BottomArm.close()
+        elif self.arm == 'top':
+            if self.motion == "open":
+                self.bot.ArmDriver.TopArm.open()
+            if self.motion == "close":
+                self.bot.ArmDriver.TopArm.close()        
     
     def done(self):
         return True
@@ -396,12 +403,21 @@ class MoveUltrasound(Process):
         self.stopping_dist = sep
         self.log = []
         self.complete_ret = False # TODO See if this is required
+        self.start_time = self.bot.bot.time()
+        self.curr_time = self.start_time
+        self.prev_time = self.start_time
         
     def tick(self):
+        self.curr_time = self.bot.bot.time()
+        dt = self.curr_time - self.prev_time
+        print("DT:", dt)
         self.bot.MotorDriver.power(MOTORS.ULTRASOUND_MOTOR_CONSTANT)
+        self.bot.update_position(dt)
+        self.prev_time = self.curr_time
     
     def done(self):
         dist = self.bot.UltrasoundDriver.read()
+        print("DISTANCE:", dist)
         self.log.append(dist)
         
         if dist <= self.stopping_dist and dist != 0:
@@ -410,6 +426,7 @@ class MoveUltrasound(Process):
         return False
     
     def complete(self):
+        print('MOVE ULTRASOUND TOOK TIME', self.curr_time - self.start_time)
         self.bot.MotorDriver.power(0)
         self.bot.bot.sleep(0.25)
         return None
@@ -421,7 +438,8 @@ class FindMoveGen(Process):
         self.complete_ret = None
 
         self.start_time = self.bot.bot.time()
-        self.previous_time = self.bot.bot.time()
+        self.current_time = self.start_time
+        self.previous_time = self.start_time
 
         self.process_gen = self.process_generator()  # <- Keep a persistent generator
         self.current_process = None
@@ -468,6 +486,30 @@ class FindMoveGen(Process):
 
     def complete(self):
         self.bot.motors.power(0)
+
+class KnockSample(Process):
+    def __init__(self, bot, marker_id, direction=None):
+        """
+        Takes in the bot, the marker_id to knock down, and the direction to turn if known
+        If direction is not known, it will default to turning in the direction of the angle to the marker if the position is known
+        Tries to turn sufficiently to knock the sample off the platform
+        """
+        self.bot = bot
+        self.complete_ret = None
+        self.marker_id = marker_id
+        self.direction = direction
+        
+    def tick(self):
+        markers = self.bot.obects
+        if self.direction is None:
+            pass
+        pass
+    
+    def done(self):
+        pass
+    
+    def complete(self):
+        pass
 
 class TestProcess(Process):
     

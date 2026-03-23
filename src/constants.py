@@ -18,16 +18,18 @@ class CAMERA:
     ACCEPTANCE_RANGE = 0.1 # rad
     """Angle in radians which is considered to be straight ahead"""
 
-    CAMERA_HEIGHT = 280 # mm
-    """Height of the camera above the ground"""
+    CAMERA_HEIGHT = 320 # mm
+    """Height of the camera above the ground
+    320 for the real robot and 87.5 for the sim
+    """
 
     CAMERA_DECLINE = 0 # rad
-    """Angle of the camera relative to the horizontal"""
+    """Downwards angle of the camera relative to the horizontal"""
 
     CAMERA_FOV = 0.42 # rad
     """Field of view of the camera"""
 
-    CAMERA_CORRECTION = 0.0807 # rad
+    CAMERA_CORRECTION = 0.0 # rad
     """Correction factor for the camera angle"""
 
 """Constants for robot"""
@@ -180,6 +182,9 @@ class SAMPLES:
     BASIC_POSITIONS = array([
         (1, 0), (0, 1), (0, -1), (-1, 0), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5)
     ])
+    
+    HALF_LENGTH = 65 # mm
+    """Half the length of the sample blocks, which are square"""
     
 
 """Constants for the Rapidly Exploring Random Trees algorithm"""

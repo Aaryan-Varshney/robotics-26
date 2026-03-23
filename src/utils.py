@@ -442,3 +442,27 @@ def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
         y =  ARENA.ARENA_HALF_EDGE - (row + 0.5) * RRT_cell_size
 
         return x, y
+
+def calculate_box_height(marker):
+    """
+    Calculates the height of a box using the distance to the marker and the vertical angle of the marker.
+    Accounts for the camera height above the ground and the decline angle of the camera.
+    Returns the height of the centre of the box above the ground in metres.
+    """
+    if marker.id in WALLS.WALL_MARKER_IDS:
+        return 0.15 # TODO change to the height of the wall markers' centre above the ground
+    distance = marker.position.distance / 1000  # dist in metres
+    theta = marker.position.vertical_angle
+
+    # Adjust vertical angle by camera decline (subtract since camera is angled down)
+    adjusted_theta = theta - CAMERA.CAMERA_DECLINE
+    
+    calculated_height = CAMERA.CAMERA_HEIGHT + distance * np.tan(adjusted_theta)
+    
+    if marker.id in SAMPLES.SAMPLE_IDS:
+        if calculated_height <= CENTRE.HEIGHT:
+            height = SAMPLES.HALF_LENGTH / 1000
+        else:
+            height = CENTRE.HEIGHT + SAMPLES.HALF_LENGTH / 1000
+
+    return height
