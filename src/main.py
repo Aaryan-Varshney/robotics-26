@@ -117,7 +117,7 @@ class LeBotJames:
             dt = 1e-3
 
         # Kalman filter updates:
-        # 1) Sense: get markers and derived pose measurements
+        # 1) Sense: get markers and then derive pose measurements in here
         markers = self.update_objects()
         
         # Measurements for the UKF:
@@ -158,12 +158,12 @@ class LeBotJames:
     
     def tick(self):
         """Called every tick"""
-        # print('IN MAIN TICK, CURRENT PROCESS:', self.current_process)
         self.update_objects()
         self.stuck = self.is_stuck() and False
 
         if self.stuck:
-            self.un_stick(self)
+            # Moved the un-sticking logic to a separate function for clarity
+            self.un_stick(self) # TODO: Do I need to pass self here?
 
         self.current_time = self.bot.time()
         self.delta_time = self.current_time - self.previous_time
