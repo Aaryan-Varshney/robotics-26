@@ -1,33 +1,33 @@
 class ServoDriver:
     def __init__(self, bot, params_dict):
         """
-        Initialises each servo driver. The state 0 is the initial position, and state 1 is the other position.
+        Initialises each servo driver. The state 0 is the initial position, and state 1 is the alternate position.
         """
         self.bot = bot
         self.arm_motor_board = bot.motor_boards['SR0KG17'] # TODO fill in the correct motor board name
         self.params_dict = params_dict
         
-        self.arm_motor = self.arm_motor_board.motors[self.params_dict['motor_numbers']]
-        self.open_time = self.params_dict['open_time']
-        self.open_speed = self.params_dict['open_speed']
-        self.close_time = self.params_dict['close_time']
-        self.close_speed = self.params_dict['close_speed'] 
+        self.arm_motor = self.arm_motor_board.motors[self.params_dict['motor_number']]
+        self.revert_initial_time = self.params_dict['revert_initial_time']
+        self.revert_initial_speed = self.params_dict['revert_initial_speed']
+        self.move_alternate_time = self.params_dict['move_alternate_time']
+        self.move_alternate_speed = self.params_dict['move_alternate_speed']
         self.state = self.params_dict['state']
     
-    def open(self):
-        if self.state != 1:    
-            self.arm_motor.power = self.open_speed
-            self.bot.sleep(self.open_time)
-            self.state = 1
-            self.arm_motor.power = 0
-        
-    def close(self):
+    def initial(self):
         if self.state != 0:
-            self.arm_motor.power = self.close_speed
-            self.bot.sleep(self.close_time)
+            self.arm_motor.power = self.revert_initial_speed
+            self.bot.sleep(self.revert_initial_time)
             self.state = 0
             self.arm_motor.power = 0
      
+    def alternate(self):
+        if self.state != 1:    
+            self.arm_motor.power = self.move_alternate_speed
+            self.bot.sleep(self.move_alternate_time)
+            self.state = 1
+            self.arm_motor.power = 0
+        
 class ArmDriver:
     def __init__(self, bot):
         """
@@ -36,18 +36,18 @@ class ArmDriver:
         self.bot = bot
         self.arm_motor_board = bot.motor_boards['SR0KG17'] # TODO fill in the correct motor board name
         self.BottomArm = ServoDriver(bot, {
-            'motor_numbers': 1,
-            'open_time': 0.65,
-            'open_speed': 0.2,
-            'close_time': 0.6,
-            'close_speed': -0.1,
+            'motor_number': 1,
+            'revert_initial_time': 0.65,
+            'revert_initial_speed': 0.2,
+            'move_alternate_time': 0.6,
+            'move_alternate_speed': -0.1,
             'state': 0
         })
         self.TopArm = ServoDriver(bot, {
-            'motor_numbers': 0,
-            'open_time': 0.5,
-            'open_speed': -0.35,
-            'close_time': 0.5,
-            'close_speed': 0.35,
+            'motor_number': 0,
+            'revert_initial_time': 0.4,
+            'revert_initial_speed': -0.35,
+            'move_alternate_time': 0.5,
+            'move_alternate_speed': 0.35,
             'state': 0
         })

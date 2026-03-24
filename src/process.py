@@ -93,77 +93,77 @@ class Move(Process):
         return self.completed
             
 class Align(Process):
+    
     def __init__(self, bot, marker_id):
         self.bot = bot
         self.marker_id = marker_id
 
-        self.missing_iterations = 0
-        self.seen_once = False
-        self.completed = False
-
     def tick(self):
         
         self.target = self.bot.objects.get(self.marker_id, None)
-
+        
         if self.target:
-            # print("CAN SEE TARGET")
-            self.missing_iterations = 0
-            self.seen_once = True
-
-            constant_power = 0.17
+            
+            print(self.target.position.horizontal_angle)
+            constant_power = 0.18
             if self.target.position.horizontal_angle > 0:
+                angle_sign = 1
                 motor_power = (constant_power, -constant_power)
             else:
+                angle_sign = -1
                 motor_power = (-constant_power, constant_power)
             
             self.bot.MotorDriver.power(*motor_power)
             
+            while self.target and angle_sign*self.target.position.horizontal_angle > CAMERA.ACCEPTANCE_RANGE:
+                self.bot.update_objects()
+                # self.bot.update_position()
+                self.target = self.bot.objects.get(self.marker_id, None)
+                print(self.target.position.horizontal_angle)
+                # print(self.target.position.yaw)
+                    
+            self.bot.MotorDriver.power(0)
+            
         else:
-            print("!!! CANNOT SEE TARGET !!!")
-            self.missing_iterations += 1
+            print("COULDN'T SEE MARKER IN ALIGN IN THE GET GO - DOING NOTHING")
+
 
     def done(self):
-
-        if self.missing_iterations == 0:
-
-            if abs(self.target.position.horizontal_angle) <= CAMERA.ACCEPTANCE_RANGE:
-                self.completed = True
-                print("ALIGNED")
-                return True
-            
-        else:
-
-            if (self.seen_once == False and self.missing_iterations >= 1) or (self.missing_iterations >= 2):
-                return True
-            
-        return False
+        return True
 
     def complete(self):
         self.bot.MotorDriver.power(0)
-        self.bot.bot.sleep(0.25)
-        return self.completed
+        if self.target:
+            dist = self.target.position.distance
+        else: dist = None
+        return dist
 
 class FindMarker(Process):
-    def __init__(self, bot, marker_ids):
+    def __init__(self, bot, marker_ids, align=True):
         self.bot = bot
         self.marker_ids = marker_ids
         self.complete_ret = None
+        self.align = align
 
         self.direction_to_turn = -1 # defaults left
         # if (self.bot.position is not None):
         #     self.direction_to_turn = np.sign(calculate_angle_to_coord((0, 0), self.bot.position))
         # if self.direction_to_turn == 0:
         #     self.direction_to_turn = -1
-        
-        find_marker_power = 0.18
-        self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
-        
+
     def tick(self):
-        pass
+        # find_marker_power = 0.18
+        # self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
+
+        # # TODO: TUNE SLEEP TO TURN 
         # self.bot.bot.sleep(0.75)
         # #self.bot.bot.sleep(1) very good before
         # self.bot.MotorDriver.power(0)
         # self.bot.bot.sleep(1)
+        
+        sub_process = DumbMove(self.bot, theta=self.direction_to_turn * (0.4))
+        sub_process.tick()
+        sub_process.complete()
         
     def done(self):
         
@@ -179,10 +179,17 @@ class FindMarker(Process):
         return False
     
     def complete(self):
+        
+        if self.align:
+            self.bot.bot.sleep(0.25)
+            sub_process = Align(self.bot, marker_id=self.complete_ret)
+            sub_process.tick()
+            sub_process.complete()
+        
         self.bot.MotorDriver.power(0)
         self.bot.bot.sleep(0.25)
         return self.complete_ret
-            
+    
 class DumbMove(Process):
     def __init__(self, bot, theta=None, dist=None, time=None):
         """
@@ -349,28 +356,31 @@ class SmartMove(Process):
         return self.is_complete
 
 class MoveArm(Process):
-    def __init__(self, bot, arm, motion):
+    """
+    Takes in the bot, the arm to move ('top' or 'bottom'), and the new state to move to (0 or 1) where 0 is the initial state and 1 is the alternate state
+    """
+    def __init__(self, bot, arm, new_state):
         self.bot = bot
         self.arm = arm
-        self.motion = motion
+        self.new_state = new_state
     
     def tick(self):
         if self.arm == 'bottom':
-            if self.motion == "open":
-                self.bot.ArmDriver.BottomArm.open()
-            if self.motion == "close":
-                self.bot.ArmDriver.BottomArm.close()
+            if self.new_state == 1:
+                self.bot.ArmDriver.BottomArm.alternate()
+            if self.new_state == 0:
+                self.bot.ArmDriver.BottomArm.initial()
         elif self.arm == 'top':
-            if self.motion == "open":
-                self.bot.ArmDriver.TopArm.open()
-            if self.motion == "close":
-                self.bot.ArmDriver.TopArm.close()        
+            if self.new_state == 1:
+                self.bot.ArmDriver.TopArm.alternate()
+            if self.new_state == 0:
+                self.bot.ArmDriver.TopArm.initial()        
     
     def done(self):
         return True
     
     def complete(self):
-        self.bot.bot.sleep(0.25)
+        self.bot.bot.sleep(0.5)
         return None
 
 class SimPickPlace(Process):
