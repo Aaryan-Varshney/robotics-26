@@ -120,7 +120,7 @@ class Align(Process):
                 # self.bot.update_position()
                 self.target = self.bot.objects.get(self.marker_id, None)
                 print(self.target.position.horizontal_angle)
-                # print(self.target.position.yaw)
+                # print(self.target.orientation.yaw)
                     
             self.bot.MotorDriver.power(0)
             

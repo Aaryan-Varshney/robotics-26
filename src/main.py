@@ -92,11 +92,25 @@ class LeBotJames:
     def update_objects(self):
         """Update objects the robot can see"""
 
-        markers = self.bot.camera.see()
-
         self.objects = {}
+        markers = self.bot.camera.see()
+        
+        # Proposed change: if there are multiple markers with the same id, we take the one with the lowest absolute yaw value
+        # This is useful for when we are aligning to a sample since we want to align to the one that is the most front on to us
         for marker in markers:
-            self.objects[marker.id] = marker
+            id = marker.id
+            if id not in self.objects:
+                # First time seeing this id
+                self.objects[id] = marker
+            else:
+                # Duplicate id, keep lowest absolute yaw
+                existing = self.objects[id]
+                if abs(marker.orientation.yaw) < abs(existing.orientation.yaw):
+                    self.objects[id] = marker
+        
+        # Previous version of update objects that didn't filter which marker we took if there were multiple with the same id
+        # for marker in markers:
+        #     self.objects[marker.id] = marker
 
         return markers
     
