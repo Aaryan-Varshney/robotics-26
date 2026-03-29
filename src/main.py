@@ -40,6 +40,7 @@ class LeBotJames:
         self.cube_in_suction = False
 
         self.stuck = False
+        self.is_moving = False
         self.complete_ret = None
         self.is_complete = False
 
@@ -86,9 +87,8 @@ class LeBotJames:
         
         # process_list=[process.DumbMove(self, theta=0.2, dist=1400), process.DumbMove(self, dist=1000)]#, process.DumbMove(self, theta=np.pi/4), process.DumbMove(self, dist=-200)]
         # yield process.CustomGen(self, process_list)
-        
-        
 
+        
     def update_objects(self):
         """Update objects the robot can see"""
 
@@ -202,7 +202,17 @@ class LeBotJames:
     
     def is_stuck(self):
         """Check is the robot is stuck"""
-        #TODO: Complete Function
+        if self.is_moving:
+            # Takes 3 ultrasound readings (without sleeping?)
+            readings = [self.UltrasoundDriver.read() for _ in range(3)]
+            
+            error_threshold = 0
+            # Checks if the range of the readings is within error threshold
+            if max(readings) - min(readings) <= error_threshold:
+                #print("AAAAH IM STUCK!!!")
+                return True
+
+        #print("not stuck, readings:", readings)
         return False
 
     def un_stick(self):

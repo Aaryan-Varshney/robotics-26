@@ -144,12 +144,14 @@ class FindMarker(Process):
         self.marker_ids = marker_ids
         self.complete_ret = None
         self.align = align
+        self.num_ticks = 0
 
         self.direction_to_turn = -1 # defaults left
-        # if (self.bot.position is not None):
-        #     self.direction_to_turn = np.sign(calculate_angle_to_coord((0, 0), self.bot.position))
-        # if self.direction_to_turn == 0:
-        #     self.direction_to_turn = -1
+        if self.bot.position[0] is not None and self.bot.position[1] is not None:
+            angle = calculate_angle_to_coord(target_coords=(0, 0), position_vector=self.bot.position)
+            if not np.isnan(angle):
+                self.direction_to_turn = 1 if angle > 0 else -1
+        
 
     def tick(self):
         # find_marker_power = 0.18
@@ -164,6 +166,7 @@ class FindMarker(Process):
         sub_process = DumbMove(self.bot, theta=self.direction_to_turn * (0.4))
         sub_process.tick()
         sub_process.complete()
+        self.num_ticks += 1
         
     def done(self):
         
@@ -175,6 +178,11 @@ class FindMarker(Process):
                 self.complete_ret = marker_id
                 self.bot.MotorDriver.power(0)
                 return True
+            
+        if self.num_ticks >= 10: # TODO: Check Threshold
+            self.complete_ret = None
+            self.bot.MotorDriver.power(0)
+            return True
             
         return False
     

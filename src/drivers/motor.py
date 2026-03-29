@@ -36,6 +36,11 @@ class MotorDriver:
         if abs(left) > 1:
             left = sign(left)
 
+        if (left == 0) and (right == 0):
+            self.is_moving = False
+        else:
+            self.is_moving = True
+
         # (Better?) Alternative to Build Motor Power - Right now have it such that if the change in power is too drastic, then it will adjust the new power for a more gradual change
         #      - UNLESS new power is 0, in which case it will immediately stop the motor.
         # if (left != 0) and (abs(left - self.left_power) > MOTORS.MAX_POWER_CHANGE):
