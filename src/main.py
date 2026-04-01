@@ -1,5 +1,6 @@
 from sr.robot3 import *
 import numpy as np
+from collections import deque
 
 from src import process
 from src import utils
@@ -40,7 +41,11 @@ class LeBotJames:
         self.cube_in_suction = False
 
         self.stuck = False
-        self.is_moving = False
+        self.iterations_since_last_stuck = 0
+        self.historic_objects = deque(5 * [{}], maxlen=2)
+        self.common_objects_history = deque(20 * [True], maxlen=10)
+        self.tried_to_move = False
+
         self.complete_ret = None
         self.is_complete = False
 
@@ -75,9 +80,9 @@ class LeBotJames:
         #     print(nearest_box.id)
         #     yield process.Move(self, marker_id = nearest_box.id, separation=300)#separation=constants.MOTORS.ALIGNMENT_DISTANCE)
         #     yield process.MoveUltrasound(self, sep=150)
-        #     thet = utils.calculate_angle_to_coord(constants.WALLS.WALL_MARKER_POSITIONS[19], self.position)
-        #     print(thet)
-        #     yield process.DumbMove(self, theta=thet * 0.8)
+        #     theta = utils.calculate_angle_to_coord(constants.WALLS.WALL_MARKER_POSITIONS[19], self.position)
+        #     print(theta)
+        #     yield process.DumbMove(self, theta=theta * 0.8)
         #     print("Finished turning towards wall marker hopefully")
         #     yield process.Move(self, marker_id=19, separation=300)
         #     print('finished moving towards wall marker hopefully')
@@ -107,6 +112,8 @@ class LeBotJames:
                 existing = self.objects[id]
                 if abs(marker.orientation.yaw) < abs(existing.orientation.yaw):
                     self.objects[id] = marker
+
+        self.historic_objects.append(self.objects)
         
         # Previous version of update objects that didn't filter which marker we took if there were multiple with the same id
         # for marker in markers:
@@ -124,7 +131,8 @@ class LeBotJames:
                 self.position = utils.pose_estimation(markers)
                 # print("INITIAL POSITION CALCULATION (POSE ESTIMATION):", self.position)
             else:
-                print('URGENT - NO MARKERS DETECTED FOR INITIAL POSITION CALCULATION!!!')
+                #print('URGENT - NO MARKERS DETECTED FOR INITIAL POSITION CALCULATION!!!')
+                pass
             return self.position
         
         if dt <= 1e-6:
@@ -166,18 +174,18 @@ class LeBotJames:
 
         # 3) Output pose estimate every tick
         self.position = self.localiser.pose()
-        print(f"Wall Markers Detected: {wall_n}, wall missing iterations: {self.wall_marker_missing_iterations}")
-        print("POSITION CALCULATION:", self.position)
+        # print(f"Wall Markers Detected: {wall_n}, wall missing iterations: {self.wall_marker_missing_iterations}")
+        # print("POSITION CALCULATION:", self.position)
         return self.position
     
     def tick(self):
         """Called every tick"""
         self.update_objects()
-        self.stuck = self.is_stuck() and False
+        self.stuck = self.is_stuck()
 
         if self.stuck:
-            # Moved the un-sticking logic to a separate function for clarity
-            self.un_stick(self) # TODO: Do I need to pass self here?
+            print("!!! STUCK !!!")
+            self.un_stick()
 
         self.current_time = self.bot.time()
         self.delta_time = self.current_time - self.previous_time
@@ -202,40 +210,53 @@ class LeBotJames:
     
     def is_stuck(self):
         """Check is the robot is stuck"""
-        if self.is_moving:
-            # Takes 3 ultrasound readings (without sleeping?)
-            readings = [self.UltrasoundDriver.read() for _ in range(3)]
-            
-            error_threshold = 0
-            # Checks if the range of the readings is within error threshold
-            if max(readings) - min(readings) <= error_threshold:
-                #print("AAAAH IM STUCK!!!")
-                return True
 
-        #print("not stuck, readings:", readings)
+        self.iterations_since_last_stuck += 1
+        if self.iterations_since_last_stuck < 5:
+            # Too soon to check if we're stuck
+            return False
+        
+        old_objects, new_objects = self.historic_objects[0], self.historic_objects[-1]
+        common_objects = [(id, old_objects[id], new_objects[id]) for id in old_objects if id in new_objects]
+        self.common_objects_history.append(bool(common_objects))
+
+        if not common_objects:
+            if sum(self.common_objects_history) < 5:
+                self.iterations_since_last_stuck = 0
+                return True                
+            
+        elif self.tried_to_move:
+            threshold = len(common_objects) * 0.5
+            num_items_not_changed = 0
+
+            for id, old, new in common_objects:
+                if abs(old.position.distance - new.position.distance) < 20 and abs(old.position.horizontal_angle - new.position.horizontal_angle) < 0.1:
+                    num_items_not_changed += 1
+            
+            if num_items_not_changed > threshold:
+                self.iterations_since_last_stuck = 0
+                return True        
+
         return False
 
     def un_stick(self):
         """Tries to un-stick the robot if it is stuck"""
         # TODO: Test?
-        
-        # Reverse
-        temp_process = process.DumbMove(self, theta=0, dist=-200)
-        while not temp_process.done():
-            temp_process.tick()
-        temp_process.complete()
-
-        # Turn
-        temp_process = process.DumbMove(self, theta=np.pi/4, dist=0)
-        while not temp_process.done():
-            temp_process.tick()
-        temp_process.complete()
-
         # Wiggle
-        wiggle_one = process.DumbMove(self, theta=np.pi/4, dist=0)
-        wiggle_two = process.DumbMove(self, theta=-np.pi/4, dist=0)
-        for _ in range(10):
+        wiggle_one = process.DumbMove(self, theta=np.pi/10, dist=0)
+        wiggle_two = process.DumbMove(self, theta=-np.pi/10, dist=0)
+        for _ in range(3):
             wiggle_one.tick()
             wiggle_two.tick()
         wiggle_one.complete()
         wiggle_two.complete()
+        
+        # Reverse
+        temp_process = process.DumbMove(self, theta=0, dist=-200)
+        temp_process.tick()
+        temp_process.complete()
+
+        # Turn
+        temp_process = process.DumbMove(self, theta=np.pi/4, dist=0)
+        temp_process.tick()
+        temp_process.complete()

@@ -55,10 +55,14 @@ class Move(Process):
 
             self.motor_power = calculate_motor_power(angle=self.target.position.horizontal_angle, distance=self.target.position.distance - self.separation)
             self.bot.MotorDriver.power(*self.motor_power)
+
+            self.bot.tried_to_move = True
             
         else:
             print("!!! CANNOT SEE TARGET !!!")
             self.missing_iterations += 1
+
+            self.bot.tried_to_move = False
 
     def done(self):
 
@@ -123,9 +127,11 @@ class Align(Process):
                 # print(self.target.orientation.yaw)
                     
             self.bot.MotorDriver.power(0)
+            self.bot.tried_to_move = True
             
         else:
             print("COULDN'T SEE MARKER IN ALIGN IN THE GET GO - DOING NOTHING")
+            self.bot.tried_to_move = False
 
 
     def done(self):
@@ -167,6 +173,7 @@ class FindMarker(Process):
         sub_process.tick()
         sub_process.complete()
         self.num_ticks += 1
+        self.bot.tried_to_move = True
         
     def done(self):
         
@@ -212,7 +219,6 @@ class DumbMove(Process):
         self.time = time
         
     def tick(self):
-        print('IN DUMB MOVE TICK')
         start_time = self.bot.bot.time()
         curr_time = start_time
         prev_time = start_time
@@ -238,6 +244,8 @@ class DumbMove(Process):
                 self.bot.update_position(dt) # dt since last update
                 prev_time = curr_time
                 curr_time = self.bot.bot.time()
+
+            self.bot.tried_to_move = True
             # print('TURNED FOR THETA:', self.theta, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', turn_time)
 
         if self.dist is not None:
@@ -258,6 +266,8 @@ class DumbMove(Process):
                 self.bot.update_position(dt) # dt since last update
                 prev_time = curr_time
                 curr_time = self.bot.bot.time()
+
+            self.bot.tried_to_move = True
             # print('DROVE FOR DIST:', self.dist, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', drive_time)
 
         if self.time is not None:
@@ -274,6 +284,9 @@ class DumbMove(Process):
                 self.bot.update_position(curr_time - prev_time) # dt since last update
                 prev_time = curr_time
                 curr_time = self.bot.bot.time()
+
+            self.bot.tried_to_move = True
+
             
     def done(self):
         return True
@@ -343,10 +356,12 @@ class SmartMove(Process):
 
             self.bot.MotorDriver.power(*motor_power)
             self.bot.bot.sleep(2) # TODO: Check if this sleep time is good for updating position and not being too laggy
+            self.bot.tried_to_move = True
 
         else:
             print("!!! RRT FAILURE, NO PATH FOUND !!!")
             self.bot.bot.sleep(0.5)
+            self.bot.tried_to_move = False
 
 
     def done(self):
@@ -382,7 +397,9 @@ class MoveArm(Process):
             if self.new_state == 1:
                 self.bot.ArmDriver.TopArm.alternate()
             if self.new_state == 0:
-                self.bot.ArmDriver.TopArm.initial()        
+                self.bot.ArmDriver.TopArm.initial()
+
+        self.bot.tried_to_move = False      
     
     def done(self):
         return True
@@ -403,6 +420,7 @@ class SimPickPlace(Process):
         self.bot.bot.servo_board.servos[0].position = 1
 
     def tick(self):
+        self.bot.tried_to_move = False
         pass
 
     def done(self):
@@ -432,6 +450,7 @@ class MoveUltrasound(Process):
         self.bot.MotorDriver.power(MOTORS.ULTRASOUND_MOTOR_CONSTANT)
         self.bot.update_position(dt)
         self.prev_time = self.curr_time
+        self.bot.tried_to_move = True
     
     def done(self):
         dist = self.bot.UltrasoundDriver.read()
@@ -549,6 +568,7 @@ class TestProcess(Process):
         print("PROCESS_GEN:", self.bot.process_gen)
 
         print("IS_SIMULATED:", self.bot.is_simulated)
+        self.bot.tried_to_move = False
 
     def done(self):
 

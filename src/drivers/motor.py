@@ -18,7 +18,7 @@ class MotorDriver:
         if bot.is_simulated:
             self.motor_board = bot.motor_board
             self.left_multiplier = 1
-            self.right_multiplier = 1
+            self.right_multiplier = 0.9
         else:
             self.motor_board = bot.motor_boards[MOTORS.MOTOR_BOARD_NAME]
             self.left_multiplier = 1 * (-1) # Wiring is reversed
@@ -36,21 +36,7 @@ class MotorDriver:
         if abs(left) > 1:
             left = sign(left)
 
-        if (left == 0) and (right == 0):
-            self.is_moving = False
-        else:
-            self.is_moving = True
-
-        # (Better?) Alternative to Build Motor Power - Right now have it such that if the change in power is too drastic, then it will adjust the new power for a more gradual change
-        #      - UNLESS new power is 0, in which case it will immediately stop the motor.
-        # if (left != 0) and (abs(left - self.left_power) > MOTORS.MAX_POWER_CHANGE):
-        #     right = (right / left) * (self.left_power + sign(left - self.left_power)*MOTORS.MAX_POWER_CHANGE)
-        #     left = self.left_power + sign(left - self.left_power)*MOTORS.MAX_POWER_CHANGE
-        # if (right != 0) and (abs(right - self.right_power) > MOTORS.MAX_POWER_CHANGE):
-        #     left = (left / right) * (self.right_power + sign(right - self.right_power)*MOTORS.MAX_POWER_CHANGE)
-        #     right = self.right_power + sign(right - self.right_power)*MOTORS.MAX_POWER_CHANGE
-
-        print("updated MOTOR POWER VALUE:", left, right)
+        #print("updated MOTOR POWER VALUE:", left, right)
 
         # TODO Check if the lines below are the exact same thing
         self.motor_board.motors[0].power = self.left_multiplier * left
