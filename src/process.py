@@ -32,8 +32,7 @@ class Process(ABC):
     
 class Move(Process):
     """Takes in the bot, and the marker_id to drive to, and whether we are picking it up (defaults to True)"""
-    def __init__(self, bot, marker_id, separation = 100): # TODO: Change seperation to constant value
-        
+    def __init__(self, bot, marker_id, separation = 400):
         self.bot = bot
         self.marker_id = marker_id
         self.separation = separation
@@ -49,7 +48,6 @@ class Move(Process):
         self.target = self.bot.objects.get(self.marker_id, None)
 
         if self.target:
-            # print("CAN SEE TARGET")
             self.missing_iterations = 0
             self.seen_once = True
 
@@ -59,25 +57,17 @@ class Move(Process):
             self.bot.tried_to_move = True
             
         else:
-            print("!!! CANNOT SEE TARGET !!!")
+            print("!!! CANNOT SEE TARGET IN MOVE!!!")
             self.missing_iterations += 1
 
             self.bot.tried_to_move = False
 
     def done(self):
 
-        if self.target:
-            pass
-            # print("IN MOVE DONE, VALUE HORIZONTAL ANGLE:", self.target.position.horizontal_angle, ". VALUE Distance:", self.target.position.distance)
-        # print("Missing iterations:", self.missing_iterations)
+        # if self.target:
+        #     pass
         
         if self.missing_iterations == 0:
-
-            # if abs(self.target.position.horizontal_angle) <= CAMERA.ACCEPTANCE_RANGE: # TODO : Is this criteria too harsh (in order to choose whether to factor in horizontal angle)
-            #     dist = (self.bot.UltrasoundDriver.read(1) + self.target.position.distance) / 2 # TODO : Check units, everything should be in mm?
-
-            # else:
-            #     dist = self.target.position.distance
 
             dist = self.target.position.distance
                 
@@ -108,7 +98,6 @@ class Align(Process):
         
         if self.target:
             
-            print(self.target.position.horizontal_angle)
             constant_power = 0.18
             if self.target.position.horizontal_angle > 0:
                 angle_sign = 1
@@ -121,16 +110,13 @@ class Align(Process):
             
             while self.target and angle_sign*self.target.position.horizontal_angle > CAMERA.ACCEPTANCE_RANGE:
                 self.bot.update_objects()
-                # self.bot.update_position()
                 self.target = self.bot.objects.get(self.marker_id, None)
-                print(self.target.position.horizontal_angle)
-                # print(self.target.orientation.yaw)
                     
             self.bot.MotorDriver.power(0)
             self.bot.tried_to_move = True
             
         else:
-            print("COULDN'T SEE MARKER IN ALIGN IN THE GET GO - DOING NOTHING")
+            print("!!! NEVER SAW TARGET IN ALIGN !!!")
             self.bot.tried_to_move = False
 
 
@@ -145,29 +131,23 @@ class Align(Process):
         return dist
 
 class FindMarker(Process):
-    def __init__(self, bot, marker_ids, align=True):
+    def __init__(self, bot, marker_ids, align=True, direction_to_turn=None):
         self.bot = bot
         self.marker_ids = marker_ids
         self.complete_ret = None
         self.align = align
         self.num_ticks = 0
 
-        self.direction_to_turn = -1 # defaults left
-        if self.bot.position[0] is not None and self.bot.position[1] is not None:
-            angle = calculate_angle_to_coord(target_coords=(0, 0), position_vector=self.bot.position)
-            if not np.isnan(angle):
-                self.direction_to_turn = 1 if angle > 0 else -1
-        
+        if direction_to_turn is None:
+            self.direction_to_turn = -1 # defaults left
+            if self.bot.position[0] is not None and self.bot.position[1] is not None:
+                angle = calculate_angle_to_coord(target_coords=(0, 0), position_vector=self.bot.position)
+                if not np.isnan(angle):
+                    self.direction_to_turn = 1 if angle > 0 else -1
+        else: self.direction_to_turn = direction_to_turn
+            
 
     def tick(self):
-        # find_marker_power = 0.18
-        # self.bot.MotorDriver.power(find_marker_power * self.direction_to_turn, -find_marker_power * self.direction_to_turn)
-
-        # # TODO: TUNE SLEEP TO TURN 
-        # self.bot.bot.sleep(0.75)
-        # #self.bot.bot.sleep(1) very good before
-        # self.bot.MotorDriver.power(0)
-        # self.bot.bot.sleep(1)
         
         sub_process = DumbMove(self.bot, theta=self.direction_to_turn * (0.4))
         sub_process.tick()
@@ -178,7 +158,6 @@ class FindMarker(Process):
     def done(self):
         
         self.bot.update_objects()
-        print("IN FIND MARKER DONE, OBJECTS SEEN:", self.bot.objects)
 
         for marker_id in self.marker_ids:
             if marker_id in self.bot.objects:
@@ -186,7 +165,7 @@ class FindMarker(Process):
                 self.bot.MotorDriver.power(0)
                 return True
             
-        if self.num_ticks >= 10: # TODO: Check Threshold
+        if self.num_ticks >= 10:
             self.complete_ret = None
             self.bot.MotorDriver.power(0)
             return True
@@ -440,11 +419,10 @@ class MoveUltrasound(Process):
         """
         Takes in the bot and the separation from the front of the ultrasound to stop at
         """
-        # TODO define a constant for the stopping distance to pick a sample
         self.bot = bot
         self.stopping_dist = sep
         self.log = []
-        self.complete_ret = False # TODO See if this is required
+        self.complete_ret = False
         self.start_time = self.bot.bot.time()
         self.curr_time = self.start_time
         self.prev_time = self.start_time
@@ -452,7 +430,6 @@ class MoveUltrasound(Process):
     def tick(self):
         self.curr_time = self.bot.bot.time()
         dt = self.curr_time - self.prev_time
-        print("DT:", dt)
         self.bot.MotorDriver.power(MOTORS.ULTRASOUND_MOTOR_CONSTANT)
         self.bot.update_position(dt)
         self.prev_time = self.curr_time
@@ -460,16 +437,21 @@ class MoveUltrasound(Process):
     
     def done(self):
         dist = self.bot.UltrasoundDriver.read()
-        print("DISTANCE:", dist)
         self.log.append(dist)
         
         if dist <= self.stopping_dist and dist != 0:
             return True
+        
         # add other criteria for returning True such as no change in distance for several iterations
+
+        # check to see if no change in distance for 5 iterations
+        if len(self.log) >= 5:
+            if all(self.log[-i] == self.log[-1] for i in range(2, 5)):
+                return True
+            
         return False
     
     def complete(self):
-        print('MOVE ULTRASOUND TOOK TIME', self.curr_time - self.start_time)
         self.bot.MotorDriver.power(0)
         self.bot.bot.sleep(0.25)
         return None

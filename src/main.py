@@ -42,7 +42,7 @@ class LeBotJames:
 
         self.stuck = False
         self.iterations_since_last_stuck = 0
-        self.historic_objects = deque(5 * [{}], maxlen=2)
+        self.historic_objects = deque(5 * [{}], maxlen=5)
         self.common_objects_history = deque(20 * [True], maxlen=10)
         self.tried_to_move = False
 
@@ -54,53 +54,17 @@ class LeBotJames:
 
         self.is_simulated = bool(str(self.bot.mode) == "RobotMode.DEV")
 
-        #TODO: Track Historic Objects?
-
     def process_generator(self):
         """Generates the processes to run"""
-        #TODO: Complete Function (perhaps have different stragies that we can choose from?)
-        
-        """
-        self.bot.sleep(2)
-        markers = self.bot.camera.see()
-        box_markers = [m for m in markers if m.id in constants.SAMPLES.SAMPLE_IDS]
-        nearest_box = min(box_markers, key=lambda m: m.position.distance) if box_markers else None
-        nearest_box = None
-        if nearest_box:
-            print(nearest_box.id)
-            yield process.Move(self, marker_id = nearest_box.id, separation=400)#separation=constants.MOTORS.ALIGNMENT_DISTANCE)
-        yield process.DumbMove(self, theta=0.42, dist=1400)
-        """        
-        # self.bot.sleep(2)
-        # markers = self.bot.camera.see()
-        # box_markers = [m for m in markers if m.id in constants.SAMPLES.SAMPLE_IDS]
-        # nearest_box = min(box_markers, key=lambda m: m.position.distance) if box_markers else None
-        # # nearest_box = None
-        # if nearest_box:
-        #     print(nearest_box.id)
-        #     yield process.Move(self, marker_id = nearest_box.id, separation=300)#separation=constants.MOTORS.ALIGNMENT_DISTANCE)
-        #     yield process.MoveUltrasound(self, sep=150)
-        #     theta = utils.calculate_angle_to_coord(constants.WALLS.WALL_MARKER_POSITIONS[19], self.position)
-        #     print(theta)
-        #     yield process.DumbMove(self, theta=theta * 0.8)
-        #     print("Finished turning towards wall marker hopefully")
-        #     yield process.Move(self, marker_id=19, separation=300)
-        #     print('finished moving towards wall marker hopefully')
-        # else:
-        #     print('No box detected, executing dumb move')
-        #     yield process.DumbMove(self, theta=0.42, dist=1400)
-        
-        # process_list=[process.DumbMove(self, theta=0.2, dist=1400), process.DumbMove(self, dist=1000)]#, process.DumbMove(self, theta=np.pi/4), process.DumbMove(self, dist=-200)]
-        # yield process.CustomGen(self, process_list)
+        yield process.Move(self, marker_id=0)
 
-        
     def update_objects(self):
         """Update objects the robot can see"""
 
         self.objects = {}
         markers = self.bot.camera.see()
         
-        # Proposed change: if there are multiple markers with the same id, we take the one with the lowest absolute yaw value
+        # If there are multiple markers with the same id, we take the one with the lowest absolute yaw value
         # This is useful for when we are aligning to a sample since we want to align to the one that is the most front on to us
         for marker in markers:
             id = marker.id
@@ -114,10 +78,6 @@ class LeBotJames:
                     self.objects[id] = marker
 
         self.historic_objects.append(self.objects)
-        
-        # Previous version of update objects that didn't filter which marker we took if there were multiple with the same id
-        # for marker in markers:
-        #     self.objects[marker.id] = marker
 
         return markers
     
@@ -131,7 +91,7 @@ class LeBotJames:
                 self.position = utils.pose_estimation(markers)
                 # print("INITIAL POSITION CALCULATION (POSE ESTIMATION):", self.position)
             else:
-                #print('URGENT - NO MARKERS DETECTED FOR INITIAL POSITION CALCULATION!!!')
+                # print('URGENT - NO MARKERS DETECTED FOR INITIAL POSITION CALCULATION!!!')
                 pass
             return self.position
         
@@ -223,25 +183,27 @@ class LeBotJames:
         if not common_objects:
             if sum(self.common_objects_history) < 5:
                 self.iterations_since_last_stuck = 0
+                print("No Common Objects")
                 return True                
             
         elif self.tried_to_move:
-            threshold = len(common_objects) * 0.5
+            threshold = len(common_objects) * 0.75
             num_items_not_changed = 0
 
             for id, old, new in common_objects:
-                if abs(old.position.distance - new.position.distance) < 20 and abs(old.position.horizontal_angle - new.position.horizontal_angle) < 0.1:
+                if abs(old.position.distance - new.position.distance) < 10 and abs(old.position.horizontal_angle - new.position.horizontal_angle) < 0.05:
                     num_items_not_changed += 1
             
             if num_items_not_changed > threshold:
                 self.iterations_since_last_stuck = 0
+                print("Items are lowk not moving")
                 return True        
 
         return False
 
     def un_stick(self):
         """Tries to un-stick the robot if it is stuck"""
-        # TODO: Test?
+
         # Wiggle
         wiggle_one = process.DumbMove(self, theta=np.pi/10, dist=0)
         wiggle_two = process.DumbMove(self, theta=-np.pi/10, dist=0)

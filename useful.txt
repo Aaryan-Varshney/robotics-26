@@ -1,5 +1,2 @@
-import sys
-sys.path.insert(0, r"C:\Coding\sr-26\robot-sim-26")
-from robot import *
-
-# Links the 
+DELETE PYCACHE CMD COMMAND:
+Get-ChildItem -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force

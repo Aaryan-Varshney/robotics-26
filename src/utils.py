@@ -446,7 +446,6 @@ def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
 
         return x, y
     
-def get_next_checkpoint(current_coordinates, target_coordinates, path):
     x_r, y_r, _ = current_coordinates
     x_t, y_t = target_coordinates
 
