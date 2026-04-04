@@ -305,78 +305,84 @@ class SmartMove(Process):
         self.current_coordinates = self.bot.position
         self.step_length = RRT.STEP_SIZE
 
-        if self.current_coordinates is not None:
-            # Turn to face target
-            angle_to_target = calculate_angle_to_coord(self.target_coordinates, self.current_coordinates)
-            sub_process = DumbMove(self.bot, theta=angle_to_target)
-            while not sub_process.done():
-                sub_process.tick()
-            sub_process.complete()
-
-            self.position = self.bot.position
-
         self.next_checkpoint = None
         self.last_coordinates = None
-        self.is_complete = False
 
     def tick(self):
-        self.current_coordinates = self.bot.position
-
-        # if (self.last_coordinates is not None) and (self.self.current_coordinates is not None):
-        #     self.step_length = distance(self.current_coordinates[:-1], self.last_coordinates[:-1])
-        #     if self.step_length <= 0.01: # TODO: Check if this threshold is good
-        #         self.step_length = RRT.STEP_SIZE
-
-        self.grid = update_RRT_grid(RRT.CELL_SIZE, current_grid = self.grid, current_coordinates=self.current_coordinates, objects = self.bot.objects)
+        
         RRTClass = RRTStar(self.current_coordinates, self.target_coordinates, self.grid,
                      self.step_length, RRT.MAX_ITERATIONS, RRT.ACCEPTANCE_RANGE, RRT.SEARCH_RADIUS, RRT.GOAL_SAMPLE_RATE, RRT.CELL_SIZE)
-
-        wasSuccessful = RRTClass.plan()
-        if wasSuccessful:
-            print("RRT SUCCESS, PATH FOUND")
-            path = RRTClass.path
-            print("PATH:", path)
-            self.next_checkpoint = path[1]
-            dist = distance(self.current_coordinates[:-1], self.next_checkpoint) * 1000
-            angle = calculate_angle_to_coord(self.next_checkpoint, self.current_coordinates)
-
-            dist_power = power_function(dist)
-            angle_power = angle_function(angle)
-
-            motor_power = (dist_power + angle_power[0], dist_power + angle_power[1])
-
-            print("Current coordinates:", self.current_coordinates)
-            print("Next checkpoint:", self.next_checkpoint)
-            print("DIST:", dist)
-            print("ANGLE:", angle)
-            print("DIST POWER:", dist_power)
-            print("ANGLE POWER:", angle_power)
-            print("Motor power:", motor_power)
-            print("Sleeping!\n")
-
-            self.bot.MotorDriver.power(*motor_power)
-            self.bot.bot.sleep(2) # TODO: Check if this sleep time is good for updating position and not being too laggy
-            self.bot.tried_to_move = True
-
+        self.wasSuccessful = RRTClass.plan()
+        if self.wasSuccessful:
+            self.path = RRTClass.path
+            print("PATH: ", self.path)
+            print()
         else:
-            print("!!! RRT FAILURE, NO PATH FOUND !!!")
-            self.bot.bot.sleep(0.5)
-            self.bot.tried_to_move = False
+            print("NO PATH FOUND")
+            return
+        
+        for self.next_checkpoint in self.path[1:]:
 
+            # turn to face checkpoint
+            angle = calculate_angle_to_coord(self.next_checkpoint, self.current_coordinates)# * 0.92
+
+            turn_process = DumbMove(self.bot, theta=angle)
+            turn_process.tick()
+            turn_process.complete()
+
+            self.bot.update_position(0)
+            if self.bot.position is None or not(all(self.bot.position)):
+                theta = np.atan2(self.next_checkpoint[1] - self.current_coordinates[1],
+                                                       self.next_checkpoint[0] - self.current_coordinates[0])
+                self.current_coordinates = (*self.current_coordinates[:-1], theta)
+            else: self.current_coordinates = self.bot.position
+            
+            # continuously adjust to position
+            position_log = [self.current_coordinates]
+            while True:
+
+                dist = distance(self.next_checkpoint, self.current_coordinates) * 1000 # mm
+                angle = calculate_angle_to_coord(self.next_checkpoint, self.current_coordinates)
+        
+                motor_power = calculate_motor_power(angle, dist)
+                self.bot.MotorDriver.power(*motor_power)
+
+                self.bot.bot.sleep(0.5)
+
+                self.bot.update_position(0)
+                if self.bot.position is None or not(all(self.bot.position)):
+
+                    if len(position_log) == 1:
+                        estimated_dist = 0.15
+                        x_new = self.current_coordinates[0] + estimated_dist * np.cos(self.current_coordinates[2])
+                        y_new = self.current_coordinates[1] + estimated_dist * np.sin(self.current_coordinates[2])
+
+                        self.current_coordinates = (x_new, y_new, self.current_coordinates[2])
+
+                    else:
+                        delta_x = position_log[-1][0] - position_log[-2][0]
+                        delta_y = position_log[-1][1] - position_log[-2][1]
+                        delta_t = position_log[-1][2] - position_log[-2][2]
+
+                        x_new = self.current_coordinates[0] + delta_x
+                        y_new = self.current_coordinates[1] + delta_y
+                        t_new = self.current_coordinates[2] + delta_t
+
+                        self.current_coordinates = (x_new, y_new, t_new)
+
+                else: self.current_coordinates = self.bot.position
+                position_log.append(self.current_coordinates)
+
+                if distance(self.current_coordinates, self.next_checkpoint) <= RRT.ACCEPTANCE_RANGE:
+                    self.bot.MotorDriver.power(0)
+                    break
 
     def done(self):
-        
-        if distance(self.current_coordinates[:-1], self.target_coordinates) <= RRT.ACCEPTANCE_RANGE:
-            self.is_complete = True
-            return True
-        
-        # TODO: add additional criteria , e.g. a timeout?
-
-        return False
+        return True
     
     def complete(self):
         self.bot.MotorDriver.power(0)
-        return self.is_complete
+        return self.wasSuccessful
 
 class MoveArm(Process):
     """

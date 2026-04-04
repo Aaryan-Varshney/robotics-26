@@ -25,6 +25,10 @@ class RRTStar:
         self.goal = Node(*self.convert_RRT(coordinates=goal))
         self.node_list = [self.start]
 
+        self.robot_x = start[0]
+        self.robot_y = start[1]
+        self.robot_theta = start[2]
+
         self.path = None
         self.goal_reached = False
 
@@ -59,13 +63,25 @@ class RRTStar:
     def get_random_node(self):
         """Generate a random node in the map"""
         # Will sample the goal at the goal sample rate
-        if np.random.rand() > self.goal_sample_rate:
-            rand_node = Node(np.random.randint(low=0, high=self.length),
-                             np.random.randint(low=0, high=self.length))
+        if np.random.rand() < self.goal_sample_rate:
+            return Node(self.goal.m, self.goal.n)
+        
+        if np.random.rand() < 0.7:  # 70% of the time bias forward
+            angle = self.robot_theta + np.random.uniform(-np.pi/4, np.pi/4)  # forward cone
+            distance = np.random.uniform(0, self.search_radius)
 
-        else: rand_node = Node(self.goal.m, self.goal.n)
+            x = self.robot_x + distance * np.cos(angle)
+            y = self.robot_y + distance * np.sin(angle)
 
-        return rand_node
+            row, col = self.convert_RRT(coordinates=(x, y))
+            return Node(row, col)
+
+        # Otherwise uniform random
+        return Node(
+            np.random.randint(0, self.length),
+            np.random.randint(0, self.length)
+        )
+
 
     def steer(self, from_node, to_node):
         """Steer from one node to another"""
@@ -99,7 +115,7 @@ class RRTStar:
         step_n = 1 if dn > 0 else -1 if dn < 0 else 0
 
         m, n = m1, n1
-        if self.grid[m, n]: # = 1 -> obstacle
+        if 0 <= m < self.length and 0 <= n < self.length and self.grid[m, n]: # = 1 -> obstacle
             return False
 
         if dm != 0:
@@ -132,7 +148,7 @@ class RRTStar:
                 t_max_n += t_delta_n
 
 
-            if self.grid[m, n]: # = 1 -> obstacle
+            if 0 <= m < self.length and 0 <= n < self.length and self.grid[m, n]: # = 1 -> obstacle
                 return False
 
         return True

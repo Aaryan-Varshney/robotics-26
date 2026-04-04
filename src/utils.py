@@ -402,6 +402,9 @@ def initialise_RRT_grid(RRT_cell_size):
 
 def update_RRT_grid(RRT_cell_size, current_grid, current_coordinates, objects):
 
+    if current_coordinates[0] is None or current_coordinates[1] is None or current_coordinates[2] is None:
+        return current_grid
+    
     side_length = ARENA.ARENA_HALF_EDGE * 2
     num_cells = int(np.ceil(side_length / RRT_cell_size))
     
@@ -442,6 +445,30 @@ def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
         y =  ARENA.ARENA_HALF_EDGE - (row + 0.5) * RRT_cell_size
 
         return x, y
+    
+def get_next_checkpoint(current_coordinates, target_coordinates, path):
+    x_r, y_r, _ = current_coordinates
+    x_t, y_t = target_coordinates
+
+    def dist(a, b):
+        return np.linalg.norm([a[0] - b[0], a[1] - b[1]])
+
+    current_to_goal_dist = dist((x_r, y_r), (x_t, y_t))
+
+    valid_points = []
+
+    for point in path:
+        # Only keep points that are closer to goal than current position
+        if dist(point, (x_t, y_t)) < current_to_goal_dist:
+            valid_points.append(point)
+
+    if not valid_points:
+        return None  # or just return target
+
+    # Choose the closest valid checkpoint to the robot
+    next_checkpoint = min(valid_points, key=lambda p: dist((x_r, y_r), p))
+
+    return next_checkpoint
 
 def calculate_box_height(marker):
     """

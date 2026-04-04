@@ -219,15 +219,15 @@ class SAMPLES:
 class RRT:
 
     CELL_SIZE = 0.05  # metres, size of blocks to split RRT grid into
-    ACCEPTANCE_RANGE = 0.25  # metres, radius of 'target zone' around target coordinates
+    ACCEPTANCE_RANGE = 0.5  # metres, radius of 'target zone' around target coordinates
 
-    STEP_SIZE = 0.15  # metres, how far tree extends towards a random sample each iteration
+    STEP_SIZE = 1.25  # metres, how far tree extends towards a random sample each iteration
     MAX_ITERATIONS = 4000
 
     # x100%, percentage of time the goal is sampled instead of a random point
-    GOAL_SAMPLE_RATE = 0.07
+    GOAL_SAMPLE_RATE = 0.1
     # metres, how often an edge is sampled when checking it
     EDGE_CHECK_RESOLUTION = 0.025
 
     # metres, radius around a node to search for nearby nodes to connect to when adding a new node
-    SEARCH_RADIUS = 0.5
+    SEARCH_RADIUS = 2
