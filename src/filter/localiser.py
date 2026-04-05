@@ -93,45 +93,6 @@ class UKFLocaliser:
 
         return (linear_velocity, angular_velocity)
 
-    def motion_model(self, x: np.ndarray, v_cmd: float, om_cmd: float, dt: float) -> np.ndarray:
-        """
-        Propagate state forward.
-        """
-        x2 = x.copy()
-
-        px, py, th = float(x2[self.IX]), float(x2[self.IY]), float(x2[self.ITH])
-        v, om = float(x2[self.IV]), float(x2[self.IOM])
-
-        # smooth commanded speeds into v/omega (very cheap "dynamics")
-        a = self.cfg.v_cmd_smoothing
-        b = self.cfg.om_cmd_smoothing
-        v = (1.0 - a) * v + a * v_cmd
-        om = (1.0 - b) * om + b * om_cmd
-
-        ######
-        # HARD VELOCITY CLAMPING: Limit to physically reasonable bounds
-        # Your robot's max speed is ~0.43 m/s, so ±2 m/s is a generous upper bound
-        # to account for filter uncertainty without enabling runaway
-
-        v_max = 2.0  # m/s - physical upper bound (reasonable margin over max speed)
-        om_max = 15.0  # rad/s - physical upper bound (generous)
-        
-        v = np.clip(v, -v_max, v_max)
-        om = np.clip(om, -om_max, om_max)
-        ######
-
-        # integrate pose
-        th = wrap_angle(th + om * dt)
-        px = px + v * math.cos(th) * dt
-        py = py + v * math.sin(th) * dt
-
-        x2[self.IX] = px
-        x2[self.IY] = py
-        x2[self.ITH] = th
-        x2[self.IV] = v
-        x2[self.IOM] = om
-        return x2
-
     def predict(self, uL: float, uR: float, dt: float) -> None:
         """
         UKF prediction step.
@@ -348,7 +309,7 @@ class UKFLocaliser:
     # ------------------------
 
     def pose(self) -> Tuple[float, float, float]:
-        return float(self.x[self.IX]), float(self.x[self.IY]), float(self.x[self.ITH])
+        return float(self.x[self.IX]), float(self.x[self.IY]), wrap_angle(float(self.x[self.ITH]))
 
     def velocities(self) -> Tuple[float, float]:
         return float(self.x[self.IV]), float(self.x[self.IOM])

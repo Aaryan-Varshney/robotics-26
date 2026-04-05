@@ -172,12 +172,6 @@ class LocaliserConfig:
     sigma_v: float = 0.05     # m/s — tightened from 0.50; motor model is reasonably accurate
     sigma_omega: float = 0.30 # rad/s — tightened from 1.20; same rationale
 
-    # Simple motor model gains
-    # v_cmd ≈ k_v * (uL+uR)/2
-    # omega_cmd ≈ k_om * (uR-uL)
-    k_v: float = 1.0
-    k_om: float = 3.0
-
     # First-order smoothing of commanded velocities into v/omega
     # (0..1): higher = track command faster (more responsive, noisier)
     # INCREASED to make velocities decay faster when motors are 0, preventing runaway
@@ -204,36 +198,3 @@ class PoseMeasurement:
     R: np.ndarray   # shape (3,3)
     source: str = "pose"
 
-def pose_to_measurement(
-    pose_xytheta,
-    *,
-    source: str = "pose",
-    base_std_xy: float = 0.08,         # metres (tune)
-    base_std_theta: float = 0.25,      # radians (tune)
-    marker_count: int | None = None,
-    R_scale: float = 1.0,
-):
-    """
-    Build a ukf.PoseMeasurement from a pose (x, y, theta).
-
-    - base_std_xy / base_std_theta define your baseline uncertainty.
-    - marker_count (if provided) reduces uncertainty as you see more markers.
-      (We scale variances ~ 1 / max(1, marker_count).)
-    - R_scale lets you trust a source more/less (e.g. triangulation vs wallpose).
-
-    Returns:
-        PoseMeasurement (from ukf.py) if available, else a (z, R, source) tuple.
-    """
-    x, y, th = pose_xytheta
-    z = np.array([float(x), float(y), wrap_angle(float(th))], dtype=float)
-
-    n = 1 if marker_count is None else max(1, int(marker_count))
-    var_scale = 1.0 / n
-
-    sx2 = (float(base_std_xy) ** 2) * var_scale * float(R_scale)
-    sy2 = (float(base_std_xy) ** 2) * var_scale * float(R_scale)
-    sth2 = (float(base_std_theta) ** 2) * var_scale * float(R_scale)
-
-    R = np.diag([sx2, sy2, sth2]).astype(float)
-
-    return PoseMeasurement(z=z, R=R, source=str(source))

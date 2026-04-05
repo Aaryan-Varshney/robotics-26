@@ -15,8 +15,8 @@ class MotorDriver:
         
         if bot.is_simulated:
             self.motor_board = bot.motor_board
-            self.left_multiplier = 1
-            self.right_multiplier = 1.0 #0.9 why on earth was it 0.9?
+            self.left_multiplier = 1 * 0.82
+            self.right_multiplier = 1.0 * 0.82
         else:
             self.motor_board = bot.motor_boards[MOTORS.MOTOR_BOARD_NAME]
             self.left_multiplier = 1 * (-1) # Wiring is reversed
