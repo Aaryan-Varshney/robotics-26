@@ -152,8 +152,8 @@ class WALLS:
     (x, y)
     """
 
-    WALL_MARKER_IDS = list(range(0, 20))
-    """List of ids of markers found on walls"""
+    WALL_MARKER_IDS = frozenset(range(20))
+    """Set of ids of markers found on walls"""
 
 
 """Constants for Zones"""
@@ -166,6 +166,10 @@ class ZONES:
         [(-2.2875, -2.2875), (-0.2875, -1.2875)],
         [(-2.2875, 2.2875), (-1.2875, 0.2875)],
         [(2.2875, 2.2875), (-1.2875, 0.2875)]
+    ])
+
+    CENTRE_COORDINATES = array([
+        (1.7875, -1.2875), (-1.2875, -1.7875), (-1.7875, 1.2875), (1.2875, 1.7875)
     ])
 
     WALL_MARKER_IDS = [
@@ -196,9 +200,9 @@ class CENTRE:
 
 class SAMPLES:
 
-    ACIDIC_IDS = list(range(100, 140))  # red
-    BASIC_IDS = list(range(140, 180))  # blue
-    SAMPLE_IDS = list(range(100, 180))  # all
+    ACIDIC_IDS = frozenset(range(100, 140))  # red
+    BASIC_IDS = frozenset(range(140, 180))  # blue
+    SAMPLE_IDS = frozenset(range(100, 180))  # all
 
     ACIDIC_POSITIONS = array([
         (1, -1), (-1, -1), (-1, 1), (1, 1), (0.5, 0), (0, 0.5), (-0.5, 0), (0, -0.5)

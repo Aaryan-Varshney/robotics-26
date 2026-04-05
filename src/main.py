@@ -29,17 +29,17 @@ class LeBotJames:
         self.delta_time = 0
         
         # Kalman filter stuff
-        self.localiser = UKFLocaliser() # Initialises the UKF localiser with default parameters
+        self.localiser = UKFLocaliser() 
         self.wall_marker_missing_iterations = 0
-        # self.last_uL = 0.0 # Latest left motor power
-        # self.last_uR = 0.0 # Latest right motor power
 
         self.objects = {}
         self.position = None # TODO Determine where we want to start and initialise accordingly
 
-        self.cubes_in_labotory = []
-        self.cube_in_suction = False
-
+        self.cubes_in_laboratory = [] # Stores the marker ids for the cubes stored in our area
+        self.cube_in_suction = False # TODO Probably should be renamed but we'll see
+        # self.cubes_in_roobt = 0 # Varies between 0, 1 and 2 as we pick up cubes
+        self.cubes_stolen = 0 # Number of cubes that have been stoled from our laboratory
+        
         self.stuck = False
         self.iterations_since_last_stuck = 0
         self.historic_objects = deque(5 * [{}], maxlen=5)
@@ -61,7 +61,7 @@ class LeBotJames:
     def update_objects(self):
         """Update objects the robot can see"""
 
-        self.objects = {}
+        self.objects.clear()
         markers = self.bot.camera.see()
         
         # If there are multiple markers with the same id, we take the one with the lowest absolute yaw value
@@ -91,7 +91,7 @@ class LeBotJames:
                 self.position = utils.pose_estimation(markers)
                 # print("INITIAL POSITION CALCULATION (POSE ESTIMATION):", self.position)
             else:
-                # print('URGENT - NO MARKERS DETECTED FOR INITIAL POSITION CALCULATION!!!')
+                print('!!! NO MARKERS DETECTED FOR INITIAL POSITION CALCULATION !!!')
                 pass
             return self.position
         
@@ -133,14 +133,15 @@ class LeBotJames:
         )
 
         # 3) Output pose estimate every tick
-        self.position = self.localiser.pose()
+        self.position = tuple(round(v, 5) for v in self.localiser.pose())
         # print(f"Wall Markers Detected: {wall_n}, wall missing iterations: {self.wall_marker_missing_iterations}")
-        # print("POSITION CALCULATION:", self.position)
+        print("POSITION CALCULATION:", self.position)
+        print()
         return self.position
     
     def tick(self):
         """Called every tick"""
-        self.update_objects()
+        # No need to call update_objects since it is called in update_position anyway which happens before the process tick where we need the updated objects
         self.stuck = self.is_stuck()
 
         if self.stuck:

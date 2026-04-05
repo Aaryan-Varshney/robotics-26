@@ -32,19 +32,18 @@ class UKF:
         lam = self.alpha**2 * (n + self.kappa) - n
         c = n + lam
 
-        P = ensure_spd(P)
+        # Just symmetrise; try Cholesky directly to avoid a redundant ensure_spd
+        # eigendecomposition in the normal (already-SPD) case.
+        P_sym = 0.5 * (np.asarray(P, dtype=float) + np.asarray(P, dtype=float).T)
         try:
-            S = np.linalg.cholesky(c * P)
+            S = np.linalg.cholesky(c * P_sym)
         except np.linalg.LinAlgError:
-            # add more jitter if covariance got numerically ugly
-            S = np.linalg.cholesky(ensure_spd(c * P, eps=1e-6))
+            S = np.linalg.cholesky(ensure_spd(c * P_sym, eps=1e-6))
 
         X = np.zeros((2 * n + 1, n), dtype=float)
         X[0] = x
-        for i in range(n):
-            col = S[:, i]
-            X[1 + i] = x + col
-            X[1 + n + i] = x - col
+        X[1:n + 1] = x + S.T       # vectorised: one slice per sigma-point block
+        X[n + 1:2 * n + 1] = x - S.T
 
         Wm = np.full(2 * n + 1, 1.0 / (2.0 * c), dtype=float)
         Wc = np.full(2 * n + 1, 1.0 / (2.0 * c), dtype=float)
@@ -78,10 +77,12 @@ class UKF:
         for j in angle_indices:
             x_mean[j] = angle_mean(X[:, j], Wm)
 
-        P = np.zeros((n, n), dtype=float)
-        for i in range(X.shape[0]):
-            dx = wrap_angle_vec(X[i] - x_mean, angle_indices)
-            P += Wc[i] * np.outer(dx, dx)
+        # Vectorised covariance: build all residuals at once, then use einsum
+        # instead of accumulating n outer products in a Python loop.
+        dX = X - x_mean                        # (2n+1, n)
+        for j in angle_indices:
+            dX[:, j] = (dX[:, j] + np.pi) % (2.0 * np.pi) - np.pi
+        P = np.einsum('i,ij,ik->jk', Wc, dX, dX)
 
         return x_mean, ensure_spd(P)
 
@@ -120,24 +121,29 @@ class UKF:
         for j in z_angle_indices:
             z_pred[j] = angle_mean(Zsig[:, j], Wm)
 
-        # innovation covariance S and cross covariance Pxz
-        S = np.zeros((m, m), dtype=float)
-        Pxz = np.zeros((x.shape[0], m), dtype=float)
+        # Vectorised innovation covariance S and cross covariance Pxz.
+        # Build all residuals as 2-D arrays, wrap angles in one broadcast op,
+        # then use einsum instead of accumulating outer products in a Python loop.
+        dZ = Zsig - z_pred                       # (2n+1, m)
+        for j in z_angle_indices:
+            dZ[:, j] = (dZ[:, j] + np.pi) % (2.0 * np.pi) - np.pi
 
-        for i in range(Zsig.shape[0]):
-            dz = wrap_angle_vec(Zsig[i] - z_pred, z_angle_indices)
-            dx = wrap_angle_vec(X[i] - x, x_angle_indices)
-            S += Wc[i] * np.outer(dz, dz)
-            Pxz += Wc[i] * np.outer(dx, dz)
+        dX = X - x                               # (2n+1, n_x)
+        for j in x_angle_indices:
+            dX[:, j] = (dX[:, j] + np.pi) % (2.0 * np.pi) - np.pi
 
-        S = ensure_spd(S + R)
+        S = ensure_spd(np.einsum('i,ij,ik->jk', Wc, dZ, dZ) + R)
+        Pxz = np.einsum('i,ij,ik->jk', Wc, dX, dZ)
         K = Pxz @ np.linalg.inv(S)
 
-        innovation = wrap_angle_vec(z - z_pred, z_angle_indices)
+        innovation = z - z_pred
+        for j in z_angle_indices:
+            innovation[j] = wrap_angle(float(innovation[j]))
         x_new = x + K @ innovation
+        for j in x_angle_indices:
+            x_new[j] = wrap_angle(float(x_new[j]))
         P_new = ensure_spd(P - K @ S @ K.T)
 
-        x_new = wrap_angle_vec(x_new, x_angle_indices)
         return x_new, P_new
 
 # ============================================================
@@ -146,19 +152,25 @@ class UKF:
 
 @dataclass
 class LocaliserConfig:
-    # UKF parameters (good defaults for robotics)
-    alpha: float = 0.3
+    # UKF parameters
+    # alpha=1.0 keeps lambda=0, giving Wm[0]=0 and all-positive weights.
+    # alpha=0.3 gave lambda=-4.55 and Wm[0]=-10.11, which causes the mean to
+    # oscillate wildly when P is large (the negative central weight fights the
+    # peripheral ones, producing large position swings every predict step).
+    alpha: float = 1.0
     beta: float = 2.0
     kappa: float = 0.0
 
-    # Process noise standard deviations (per tick, roughly)
-    # Tune these! Start conservative (bigger) then reduce.
-    # Increased slightly to prevent over-confidence, but velocity clamping prevents runaway
-    sigma_x: float = 0.08     # m (increased from 0.06)
-    sigma_y: float = 0.08     # m (increased from 0.06)
-    sigma_theta: float = 0.10 # rad (increased from 0.08)
-    sigma_v: float = 0.50     # m/s (increased from 0.45) - but clamped in motion_model
-    sigma_omega: float = 1.20 # rad/s (increased from 1.00) - but clamped in motion_model
+    # Process noise standard deviations (per tick).
+    # sigma_v and sigma_omega were 0.50 and 1.20 — far too large.
+    # After 14 ticks without a measurement, velocity std dev reached ~1.9 m/s,
+    # causing sigma points to span ±0.76m/tick in position, which combined with
+    # the formerly-negative central weight produced the oscillating multi-metre drift.
+    sigma_x: float = 0.08     # m
+    sigma_y: float = 0.08     # m
+    sigma_theta: float = 0.10 # rad
+    sigma_v: float = 0.05     # m/s — tightened from 0.50; motor model is reasonably accurate
+    sigma_omega: float = 0.30 # rad/s — tightened from 1.20; same rationale
 
     # Simple motor model gains
     # v_cmd ≈ k_v * (uL+uR)/2

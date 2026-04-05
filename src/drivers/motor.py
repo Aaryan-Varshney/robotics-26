@@ -2,9 +2,7 @@ from numpy import sign
 
 from sr.robot3 import *
 from src.utils import *
-
 from src.constants import *
-
 
 class MotorDriver:
     """Controls motors of robot for movement"""
@@ -18,7 +16,7 @@ class MotorDriver:
         if bot.is_simulated:
             self.motor_board = bot.motor_board
             self.left_multiplier = 1
-            self.right_multiplier = 0.9
+            self.right_multiplier = 1.0 #0.9 why on earth was it 0.9?
         else:
             self.motor_board = bot.motor_boards[MOTORS.MOTOR_BOARD_NAME]
             self.left_multiplier = 1 * (-1) # Wiring is reversed
@@ -36,7 +34,7 @@ class MotorDriver:
         if abs(left) > 1:
             left = sign(left)
 
-        #print("updated MOTOR POWER VALUE:", left, right)
+        # print("updated MOTOR POWER VALUE:", left, right)
 
         # TODO Check if the lines below are the exact same thing
         self.motor_board.motors[0].power = self.left_multiplier * left

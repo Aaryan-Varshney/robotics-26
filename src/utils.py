@@ -1,6 +1,6 @@
 import numpy as np
 from itertools import combinations
-
+from math import sqrt
 from src.constants import *
 
 def distance(p1, p2):
@@ -8,10 +8,9 @@ def distance(p1, p2):
     return np.hypot(p1[0] - p2[0], p1[1] - p2[1])
 
 def calculate_object_coords(robot_coordinates, object_distance, object_angle):
-    """Calculates the position of an object using its relative data from the robot, and the
-    robot's position"""
+    """Calculates the position of an object using its relative data from the robot, and the robot's position"""
 
-    object_distance = object_distance / 1000 # convert to m
+    object_distance = object_distance / 1000  # convert to m
 
     x_r, y_r, theta_r = robot_coordinates
 
@@ -36,7 +35,7 @@ def calculate_angle_to_coord(target_coords, position_vector):
     x0, y0 = target_coords
 
     x, y, theta = position_vector
-    
+
     # 1. Robot's heading vector r = (cos(theta), sin(theta)) - Unit vector pointing in that direction
     r = np.array([np.cos(theta), np.sin(theta)])
 
@@ -52,14 +51,14 @@ def calculate_angle_to_coord(target_coords, position_vector):
     # 5. Signed angle from r to b (anticlockwise)
     alpha = np.arctan2(cross_product, dot_product)
 
-    alpha = -alpha 
+    alpha = -alpha
     """
     Convert to clockwise, left is negative to match what the robot.camera.see() returns
     in the marker.position.horizontal_angle
     """
     return alpha
 
-def power_function(distance : float)-> float:
+def power_function(distance: float) -> float:
     """
     Calculates the power to apply to the motors to drive the robot towards a target.
     Args:
@@ -67,17 +66,17 @@ def power_function(distance : float)-> float:
     Returns:
         float: The power to apply to the motors.
     """
-    distance = distance / 1000 # converts mm to metres
+    distance = distance / 1000  # converts mm to metres
     a = MOTORS.MOTOR_CONSTANT_DISTANCE
     b = MOTORS.MOTOR_CONSTANT
-    c = 3 #1.75 # Controls how quickly function approaches 0, if this number is higher, a smaller distance returns a higher power
+    c = 3  # 1.75 # Controls how quickly function approaches 0, if this number is higher, a smaller distance returns a higher power
 
-    f = lambda x: (b / (a**3 + a*c)) * (x**3 + c*x)
+    def f(x): return (b / (a**3 + a*c)) * (x**3 + c*x)
     power = min(max(f(distance), -b), b)
 
     return power
 
-def angle_function(angle: float)-> tuple[float, float]:
+def angle_function(angle: float) -> tuple[float, float]:
     """
     Calculates the power to apply to the motors to turn the robot towards a target.
     Args:
@@ -87,18 +86,17 @@ def angle_function(angle: float)-> tuple[float, float]:
     """
     a = MOTORS.MAX_ANGLE_POWER
     b = MOTORS.MAX_ANGLE
-    c = 3 # Controls how quickly function approaches 0, if this number is higher, a smaller angle returns a higher power
+    c = 3  # Controls how quickly function approaches 0, if this number is higher, a smaller angle returns a higher power
 
-    f = lambda x: (a / (b**3 + b*c)) * (x**3 + c*x)
+    def f(x): return (a / (b**3 + b*c)) * (x**3 + c*x)
     power = min(max(f(angle), -a), a)
 
     left_power = power
     right_power = -power
-    
+
     return left_power, right_power
 
-def calculate_motor_power(angle:float = 0, distance:float = 0)->tuple[float, float]:
-    
+def calculate_motor_power(angle: float = 0, distance: float = 0) -> tuple[float, float]:
     drive_power = power_function(distance)
     left_turn, right_turn = angle_function(angle)
 
@@ -110,7 +108,7 @@ def calculate_motor_power(angle:float = 0, distance:float = 0)->tuple[float, flo
 
     return left_power, right_power
 
-def calculate_turn_time(theta : float):
+def calculate_turn_time(theta: float):
     """
     Calculates the time it takes to turn a certain angle
     Parameters:
@@ -130,28 +128,25 @@ def calculate_turn_time(theta : float):
 
     if theta_accel + theta_decel > theta:
         # If the turn is too short to reach max velocity, use kinematic equation to solve for time
-        t_total = np.sqrt(2 * theta / (MOTORS.ANGULAR_ACCELERATION + MOTORS.ANGULAR_DECELERATION))
+        t_total = sqrt(
+            2 * theta / (MOTORS.ANGULAR_ACCELERATION + MOTORS.ANGULAR_DECELERATION))
     else:
         # Remaining angle to be turned at constant velocity
         theta_constant = theta - (theta_accel + theta_decel)
         t_constant = theta_constant / MOTORS.ANGULAR_VELOCITY
-        
+
         # Total time is sum of all phases
         t_total = t_accel + t_constant + t_decel
-    
+
     return t_total
 
-def calculate_drive_time(distance : float, power_built : bool = False):
+def calculate_drive_time(distance: float):
     distance = abs(distance)
-    distance /= 1000 # Convert mm to m
+    distance /= 1000  # Convert mm to m
 
-    if power_built: # Don't need to account for distance travelled in acceleration process since power is already built
-        t_accel = 0
-        d_accel = 0
-    else:
-        # Time to accelerate from 0 to LINEAR_VELOCITY
-        t_accel = MOTORS.LINEAR_VELOCITY / MOTORS.LINEAR_ACCELERATION
-        d_accel = 0.5 * MOTORS.LINEAR_ACCELERATION * t_accel**2
+    # Time to accelerate from 0 to LINEAR_VELOCITY
+    t_accel = MOTORS.LINEAR_VELOCITY / MOTORS.LINEAR_ACCELERATION
+    d_accel = 0.5 * MOTORS.LINEAR_ACCELERATION * t_accel**2
 
     # Time to decelerate from LINEAR_VELOCITY to 0
     t_decel = MOTORS.LINEAR_VELOCITY / MOTORS.LINEAR_DECELERATION
@@ -159,7 +154,8 @@ def calculate_drive_time(distance : float, power_built : bool = False):
 
     if d_accel + d_decel > distance:
         # If the distance is too short to reach max velocity, use kinematic equation to solve for time
-        t_total = np.sqrt(2 * distance / (MOTORS.LINEAR_ACCELERATION + MOTORS.LINEAR_DECELERATION))
+        t_total = sqrt(
+            2 * distance / (MOTORS.LINEAR_ACCELERATION + MOTORS.LINEAR_DECELERATION))
     else:
         # Remaining distance to be traveled at constant velocity
         d_constant = distance - (d_accel + d_decel)
@@ -172,7 +168,24 @@ def calculate_drive_time(distance : float, power_built : bool = False):
 
 def robust_mean(data: np.array):
     """Calculate mean values from a set of data points, using the median absolute deviation to discard outliers."""
-    
+    # New claude optimised version using numpy vectorisation
+    data = np.asarray(data)
+    medians = np.median(data, axis=0)
+    mad = np.median(np.abs(data - medians), axis=0)
+
+    if data.ndim > 1:
+        mask = np.all(np.abs(data - medians) <= MAD_THRESHOLD * mad, axis=1)
+    else:
+        mask = np.abs(data - medians) <= MAD_THRESHOLD * mad
+    cleaned = data[mask]
+
+    if len(cleaned) == 0:
+        return medians  # fallback if all points filtered as outliers
+
+    return np.mean(cleaned, axis=0)
+
+    """
+    Previous unoptimised version according to Claude
     medians = np.median(data, axis=0)
     # calculates the median absolute deviation
     mad = np.median(np.absolute(data - medians), axis=0)
@@ -185,14 +198,15 @@ def robust_mean(data: np.array):
             cleaned_data.append(values)
 
     return np.mean(np.array(cleaned_data), axis=0)
+    """
 
 def find_intersection(x1, y1, r1, x2, y2, r2):
     """
     Finds the intersection point of two circles. Filters out solutions not within the boundary of the arena
     Used in triangulating the position of the robot.
     """
-    dx,dy = x2-x1,y2-y1
-    d = np.sqrt(dx*dx+dy*dy)
+    dx, dy = x2-x1, y2-y1
+    d = sqrt(dx*dx+dy*dy)
     if d > r1+r2:
         return None # no solutions, the circles are separate
     if d < abs(r1-r2):
@@ -201,7 +215,7 @@ def find_intersection(x1, y1, r1, x2, y2, r2):
         return None # circles are coincident and there are an infinite number of solutions
 
     a = (r1*r1-r2*r2+d*d)/(2*d)
-    h = np.sqrt(r1*r1-a*a)
+    h = sqrt(r1*r1-a*a)
     xm = x1 + a*dx/d
     ym = y1 + a*dy/d
     xs1 = xm + h*dy/d
@@ -209,8 +223,10 @@ def find_intersection(x1, y1, r1, x2, y2, r2):
     ys1 = ym - h*dx/d
     ys2 = ym + h*dx/d
 
-    if -ARENA.ARENA_HALF_EDGE <= xs1 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys1 <= ARENA.ARENA_HALF_EDGE: return (xs1, ys1)
-    if -ARENA.ARENA_HALF_EDGE <= xs2 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys2 <= ARENA.ARENA_HALF_EDGE: return (xs2, ys2)
+    if -ARENA.ARENA_HALF_EDGE <= xs1 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys1 <= ARENA.ARENA_HALF_EDGE:
+        return (xs1, ys1)
+    if -ARENA.ARENA_HALF_EDGE <= xs2 <= ARENA.ARENA_HALF_EDGE and -ARENA.ARENA_HALF_EDGE <= ys2 <= ARENA.ARENA_HALF_EDGE:
+        return (xs2, ys2)
 
     return None
 
@@ -223,10 +239,11 @@ def triangulation(markers):
     for marker in markers:
         if marker.id in WALLS.WALL_MARKER_IDS:
             marker_position = WALLS.WALL_MARKER_POSITIONS[marker.id]
-            data.append((marker_position[0], marker_position[1], marker.position.distance/1000))
+            data.append(
+                (marker_position[0], marker_position[1], marker.position.distance/1000))
 
     if len(data) < 2:
-        return None, None, None
+        return None
 
     combs = tuple(combinations(range(len(data)), 2))
 
@@ -244,6 +261,9 @@ def triangulation(markers):
             x_coordinates.append(intersection[0])
             y_coordinates.append(intersection[1])
 
+    if not x_coordinates:
+        return None
+
     x = robust_mean(np.array(x_coordinates))
     y = robust_mean(np.array(y_coordinates))
 
@@ -253,19 +273,27 @@ def triangulation(markers):
         if marker.id in WALLS.WALL_MARKER_IDS:
 
             marker_position = WALLS.WALL_MARKER_POSITIONS[marker.id]
-            relative_position = (marker_position[0] - x, marker_position[1] - y)
+            relative_position = (
+                marker_position[0] - x, marker_position[1] - y)
 
-            alpha = np.arctan2(abs(relative_position[1]), abs(relative_position[0]))
+            alpha = np.arctan2(
+                abs(relative_position[1]), abs(relative_position[0]))
 
             if relative_position[0] > 0:
-                if relative_position[1] < 0: alpha = (2 * np.pi) - alpha
+                if relative_position[1] < 0:
+                    alpha = (2 * np.pi) - alpha
             else:
-                if relative_position[1] > 0: alpha = np.pi - alpha
-                else: alpha = np.pi + alpha
+                if relative_position[1] > 0:
+                    alpha = np.pi - alpha
+                else:
+                    alpha = np.pi + alpha
 
             theta = alpha + marker.position.horizontal_angle
 
             theta_data.append(np.arctan2(np.sin(theta), np.cos(theta)))
+
+    if not theta_data:
+        return None
 
     theta = robust_mean(np.array(theta_data))
 
@@ -292,8 +320,11 @@ def pose_estimation(markers):
         C = c - a*X - b*Y + A*X + B*Y
 
         return (A, B, C)
-    
+
     markers = [m for m in markers if m.id in WALLS.WALL_MARKER_IDS]
+
+    if not markers:
+        return None
 
     x_pos = []
     y_pos = []
@@ -325,7 +356,7 @@ def pose_estimation(markers):
 
         t = theta_wall + psi
         thetas.append(np.arctan2(np.sin(t), np.cos(t)))
-        
+
         # Rotate wall line by yaw, to get line parallel to robot, going through marker
         par_line = rotate_line(wall_line, psi, (x_m, y_m))
         # Rotate parallel line by -horizontal_angle (as anti-clockwise), to get the tangent line shifted to go through the marker
@@ -335,12 +366,21 @@ def pose_estimation(markers):
         m = -tan_line[0] / tan_line[1]
         k = -1 / m
 
+        # More optimised quadratic solving
+        # Direct quadratic solution: (1+k²)(x - x_m)² = d²  →  x = x_m ± d/√(1+k²)
+        half_range = circle[2] / np.sqrt(1.0 + k * k)
+        x_vals = (circle[0] + half_range, circle[0] - half_range)
+        
+        """
+        Previous unoptimised version
         # Quadratic coefficients
         Aq = 1 + k**2
         Bq = -2 * circle[0] * (1 + k**2)
         Cq = circle[0]**2 * (1 + k**2) - circle[2]**2
 
         x_vals = np.roots([Aq, Bq, Cq])
+        """
+        
         y_vals = map(
             lambda x: circle[1] + k * (x - circle[0]),
             x_vals
@@ -353,6 +393,9 @@ def pose_estimation(markers):
         )
         x_pos.append(inside[0])
         y_pos.append(inside[1])
+
+    if not x_pos:
+        return None
 
     x = robust_mean(x_pos)
     y = robust_mean(y_pos)
@@ -471,20 +514,22 @@ def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
 
 def calculate_box_height(marker):
     """
+    Takes in the entire marker object
     Calculates the height of a box using the distance to the marker and the vertical angle of the marker.
     Accounts for the camera height above the ground and the decline angle of the camera.
     Returns the height of the centre of the box above the ground in metres.
     """
     if marker.id in WALLS.WALL_MARKER_IDS:
-        return 0.15 # TODO change to the height of the wall markers' centre above the ground
+        return 0.15  # TODO change to the height of the wall markers' centre above the ground
     distance = marker.position.distance / 1000  # dist in metres
     theta = marker.position.vertical_angle
 
     # Adjust vertical angle by camera decline (subtract since camera is angled down)
     adjusted_theta = theta - CAMERA.CAMERA_DECLINE
-    
-    calculated_height = CAMERA.CAMERA_HEIGHT + distance * np.tan(adjusted_theta)
-    
+
+    calculated_height = CAMERA.CAMERA_HEIGHT + \
+        distance * np.tan(adjusted_theta)
+
     if marker.id in SAMPLES.SAMPLE_IDS:
         if calculated_height <= CENTRE.HEIGHT:
             height = SAMPLES.HALF_LENGTH / 1000
@@ -492,3 +537,20 @@ def calculate_box_height(marker):
             height = CENTRE.HEIGHT + SAMPLES.HALF_LENGTH / 1000
 
     return height
+
+def check_sample_zone(robot_pose, marker):
+    """
+    TODO test if this actually works
+    Takes in the robot's position and the marker of the sample to be checked
+    Checks if a sample is currently placed in a zone by checking if the position of the sample is within the boundaries of the zone.
+    Returns the zone number if the sample is in a zone, and -1 if it is not.    
+    """
+    sample_position = calculate_object_coords(
+        robot_pose, marker.position.distance, marker.position.horizontal_angle)
+    tolerance = 0.15  # metres TODO tune this value
+    for zone_num, zone_boundary in enumerate(ZONES.BOUNDARIES):
+        min_corner, max_corner = zone_boundary
+        if (min_corner[0] - tolerance <= sample_position[0] <= max_corner[0] + tolerance and
+                min_corner[1] - tolerance <= sample_position[1] <= max_corner[1] + tolerance):
+            return zone_num
+    return -1

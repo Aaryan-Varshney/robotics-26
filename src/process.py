@@ -110,6 +110,7 @@ class Align(Process):
             
             while self.target and angle_sign*self.target.position.horizontal_angle > CAMERA.ACCEPTANCE_RANGE:
                 self.bot.update_objects()
+                # self.bot.update_position() TODO check if we want to
                 self.target = self.bot.objects.get(self.marker_id, None)
                     
             self.bot.MotorDriver.power(0)
@@ -159,6 +160,15 @@ class FindMarker(Process):
         
         self.bot.update_objects()
 
+        """Proposed AV change: use a set intersection to check if any of the marker ids we are looking for are in the objects we can see, instead of checking each one individually in a loop. From there determine if we want to return all the marker_ids we can see of just one. Particularly pertinant when we are looking for multiple box markers or home zone markers at once and might be able to see multiple of them at once. Big issue is also if we are aligning to a marker, but can see multiple of the markers we wanted to find."""
+        # intersection_ids = list(set(self.bot.objects.keys()) & (set(self.marker_ids)))
+        # if len(intersection_ids) > 0:
+        #     print('FOUND MARKERS IN FIND MARKER, IDs:', intersection_ids)
+        #     self.bot.MotorDriver.power(0)
+        #     self.complete_ret = intersection_ids # TODO check if we want to return all of them or just one (e.g. the closest or lowest horizontal angle)
+        #     return True
+        
+        # LP method
         for marker_id in self.marker_ids:
             if marker_id in self.bot.objects:
                 self.complete_ret = marker_id
@@ -182,6 +192,7 @@ class FindMarker(Process):
         
         self.bot.MotorDriver.power(0)
         self.bot.bot.sleep(0.25)
+        # self.bot.complete_ret = self.complete_ret TODO check what we are doing with this
         return self.complete_ret
     
 class DumbMove(Process):
@@ -219,10 +230,10 @@ class DumbMove(Process):
             
             while curr_time - start_time < turn_time:
                 self.bot.bot.sleep(sleep_dt)
+                curr_time = self.bot.bot.time()
                 dt = curr_time - prev_time
                 self.bot.update_position(dt) # dt since last update
                 prev_time = curr_time
-                curr_time = self.bot.bot.time()
 
             self.bot.tried_to_move = True
             # print('TURNED FOR THETA:', self.theta, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', turn_time)
@@ -241,10 +252,10 @@ class DumbMove(Process):
 
             while curr_time - start_time < drive_time:
                 self.bot.bot.sleep(sleep_dt)
+                curr_time = self.bot.bot.time()
                 dt = curr_time - prev_time
                 self.bot.update_position(dt) # dt since last update
                 prev_time = curr_time
-                curr_time = self.bot.bot.time()
 
             self.bot.tried_to_move = True
             # print('DROVE FOR DIST:', self.dist, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', drive_time)
@@ -260,9 +271,9 @@ class DumbMove(Process):
             
             while curr_time - start_time < time:
                 self.bot.bot.sleep(sleep_dt)
+                curr_time = self.bot.bot.time()
                 self.bot.update_position(curr_time - prev_time) # dt since last update
                 prev_time = curr_time
-                curr_time = self.bot.bot.time()
 
             self.bot.tried_to_move = True
 
@@ -284,80 +295,74 @@ class SmartMove(Process):
         self.current_coordinates = self.bot.position
         self.step_length = RRT.STEP_SIZE
 
+        if self.current_coordinates is not None:
+            # Turn to face target
+            angle_to_target = calculate_angle_to_coord(self.target_coordinates, self.current_coordinates)
+            sub_process = DumbMove(self.bot, theta=angle_to_target)
+            while not sub_process.done():
+                sub_process.tick()
+            sub_process.complete()
+
+            self.position = self.bot.position
+
         self.next_checkpoint = None
         self.last_coordinates = None
+        self.is_complete = False
 
     def tick(self):
-        
+        self.current_coordinates = self.bot.position
+
+        # if (self.last_coordinates is not None) and (self.self.current_coordinates is not None):
+        #     self.step_length = distance(self.current_coordinates[:-1], self.last_coordinates[:-1])
+        #     if self.step_length <= 0.01: # TODO: Check if this threshold is good
+        #         self.step_length = RRT.STEP_SIZE
+
+        self.grid = update_RRT_grid(RRT.CELL_SIZE, current_grid = self.grid, current_coordinates=self.current_coordinates, objects = self.bot.objects)
         RRTClass = RRTStar(self.current_coordinates, self.target_coordinates, self.grid,
                      self.step_length, RRT.MAX_ITERATIONS, RRT.ACCEPTANCE_RANGE, RRT.SEARCH_RADIUS, RRT.GOAL_SAMPLE_RATE, RRT.CELL_SIZE)
-        self.wasSuccessful = RRTClass.plan()
-        if self.wasSuccessful:
-            self.path = RRTClass.path
-            print("PATH: ", self.path)
-            print()
+
+        wasSuccessful = RRTClass.plan()
+        if wasSuccessful:
+            print("RRT SUCCESS, PATH FOUND")
+            path = RRTClass.path
+            print("PATH:", path)
+            self.next_checkpoint = path[1]
+            dist = distance(self.current_coordinates[:-1], self.next_checkpoint) * 1000
+            angle = calculate_angle_to_coord(self.next_checkpoint, self.current_coordinates)
+
+            dist_power = power_function(dist)
+            angle_power = angle_function(angle)
+
+            motor_power = (dist_power + angle_power[0], dist_power + angle_power[1])
+
+            print("Current coordinates:", self.current_coordinates)
+            print("Next checkpoint:", self.next_checkpoint)
+            print("DIST:", dist)
+            print("ANGLE:", angle)
+            print("DIST POWER:", dist_power)
+            print("ANGLE POWER:", angle_power)
+            print("Motor power:", motor_power)
+            print("Sleeping!\n")
+
+            self.bot.MotorDriver.power(*motor_power)
+            self.bot.bot.sleep(2) # TODO: Check if this sleep time is good for updating position and not being too laggy
+            self.bot.tried_to_move = True
+
         else:
-            print("NO PATH FOUND")
-            return
-        
-        for self.next_checkpoint in self.path[1:]:
+            print("!!! RRT FAILURE, NO PATH FOUND !!!")
+            self.bot.bot.sleep(0.5)
+            self.bot.tried_to_move = False
 
-            # turn to face checkpoint
-            angle = calculate_angle_to_coord(self.next_checkpoint, self.current_coordinates)# * 0.92
-
-            turn_process = DumbMove(self.bot, theta=angle)
-            turn_process.tick()
-            turn_process.complete()
-
-            self.bot.update_position(0)
-            if self.bot.position is None or not(all(self.bot.position)):
-                theta = np.atan2(self.next_checkpoint[1] - self.current_coordinates[1],
-                                                       self.next_checkpoint[0] - self.current_coordinates[0])
-                self.current_coordinates = (*self.current_coordinates[:-1], theta)
-            else: self.current_coordinates = self.bot.position
-            
-            # continuously adjust to position
-            position_log = [self.current_coordinates]
-            while True:
-
-                dist = distance(self.next_checkpoint, self.current_coordinates) * 1000 # mm
-                angle = calculate_angle_to_coord(self.next_checkpoint, self.current_coordinates)
-        
-                motor_power = calculate_motor_power(angle, dist)
-                self.bot.MotorDriver.power(*motor_power)
-
-                self.bot.bot.sleep(0.5)
-
-                self.bot.update_position(0)
-                if self.bot.position is None or not(all(self.bot.position)):
-
-                    if len(position_log) == 1:
-                        estimated_dist = 0.15
-                        x_new = self.current_coordinates[0] + estimated_dist * np.cos(self.current_coordinates[2])
-                        y_new = self.current_coordinates[1] + estimated_dist * np.sin(self.current_coordinates[2])
-
-                        self.current_coordinates = (x_new, y_new, self.current_coordinates[2])
-
-                    else:
-                        delta_x = position_log[-1][0] - position_log[-2][0]
-                        delta_y = position_log[-1][1] - position_log[-2][1]
-                        delta_t = position_log[-1][2] - position_log[-2][2]
-
-                        x_new = self.current_coordinates[0] + delta_x
-                        y_new = self.current_coordinates[1] + delta_y
-                        t_new = self.current_coordinates[2] + delta_t
-
-                        self.current_coordinates = (x_new, y_new, t_new)
-
-                else: self.current_coordinates = self.bot.position
-                position_log.append(self.current_coordinates)
-
-                if distance(self.current_coordinates, self.next_checkpoint) <= RRT.ACCEPTANCE_RANGE:
-                    self.bot.MotorDriver.power(0)
-                    break
 
     def done(self):
-        return True
+        
+        if distance(self.current_coordinates[:-1], self.target_coordinates) <= RRT.ACCEPTANCE_RANGE:
+            self.is_complete = True
+            return True
+        
+        # TODO: add additional criteria , e.g. a timeout?
+
+        return False
     
     def complete(self):
         self.bot.MotorDriver.power(0)
@@ -487,9 +492,6 @@ class FindMoveGen(Process):
         self.current_time = self.bot.bot.time()
         self.delta_time = self.current_time - self.previous_time
 
-        self.bot.update_position(self.delta_time) # Updates position since the last tick
-        # Check if we have to do this here because we only tick on the outside once while in this process
-        
         if not self.current_process:
             try:
                 self.current_process = next(self.process_gen)
@@ -511,6 +513,68 @@ class FindMoveGen(Process):
 
     def complete(self):
         self.bot.motors.power(0)
+
+class DepositSamplesGen(Process):
+    """
+    Generator that tries to plan a path from the current position back to the home zone and deposit the samples that the robot is holding
+    Will hopefully include SmartMove if that works, and should be able to track whether a box that we deposited earlier can be locked onto to navigate towards in a findmark type approach
+    """
+    def __init__(self, bot):
+        self.bot = bot
+        self.complete_ret = None
+        self.start_time = self.bot.bot.time()
+        self.current_time = self.start_time
+        self.previous_time = self.start_time
+        
+        self.process_gen = self.process_generator()  # <- Keep a persistent generator
+        self.current_process = None
+        self.is_complete = False
+    
+    def process_generator(self):
+        print('GENERATOR STARTED - depositing')
+        # # yield SmartMove(self.bot, target_coordinates=(0, 0)) # update to zone coordinates
+        # print('before dumbmove')
+        # # yield DumbMove(self.bot, dist=1300)
+        # yield Move(self.bot, marker_id=5, separation=300)
+        # print('after dumbmove')
+        print('before smartmove')
+        yield SmartMove(self.bot, target_coordinates=ZONES.CENTRE_COORDINATES[self.bot.zone])
+        print('after smartmove')
+        self.is_complete = True
+        
+    def tick(self):
+        print('IN DEPOSIT TICK')
+        while not self.is_complete: # Should only tick once until the process generator is empty
+            self.subtick()
+        # Done so can just continue
+
+    def subtick(self):
+        print('IN DEPOSIT SUBTICK')
+        self.current_time = self.bot.bot.time()
+
+        if not self.current_process:
+            try:
+                self.current_process = next(self.process_gen)
+                self.is_complete = False
+            except StopIteration:
+                print("All Processes Complete")
+                quit()
+
+        self.current_process.tick()
+
+        if self.current_process.done():
+            self.complete_ret = self.current_process.complete()
+            self.current_process = None
+        
+        self.previous_time = self.current_time
+    
+    def done(self):
+        print('in deposit done')
+        return self.is_complete
+    
+    def complete(self):
+        self.bot.MotorDriver.power(0)
+        return self.complete_ret
 
 class KnockSample(Process):
     def __init__(self, bot, marker_id, direction=None):
