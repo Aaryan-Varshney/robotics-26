@@ -126,14 +126,15 @@ class LeBotJames:
             self.localiser,
             uL=uL,
             uR=uR,
-            dt=self.delta_time,
+            dt=dt,
             triangulation_pose=tri_pose,
             wall_pose=wall_pose,
-            wall_marker_count=wall_n
+            wall_marker_count=wall_n,
+            wall_marker_missing_iterations=self.wall_marker_missing_iterations,
         )
 
         # 3) Output pose estimate every tick
-        self.position = tuple(round(v, 5) for v in self.localiser.pose())
+        self.position = tuple(round(v, 3) for v in self.localiser.pose())
         # print(f"Wall Markers Detected: {wall_n}, wall missing iterations: {self.wall_marker_missing_iterations}")
         print("POSITION CALCULATION:", self.position)
         print()
@@ -149,9 +150,9 @@ class LeBotJames:
             self.un_stick()
 
         self.current_time = self.bot.time()
-        self.delta_time = self.current_time - self.previous_time
+        dt = self.current_time - self.previous_time
 
-        self.update_position(self.delta_time)
+        self.update_position(dt)
 
         if not self.current_process:
             try:
@@ -167,7 +168,7 @@ class LeBotJames:
             self.complete_ret = self.current_process.complete()
             self.current_process = None
         
-        self.previous_time = self.current_time
+        self.previous_time = self.bot.time()  # capture actual end time so next tick's dt doesn't span the entire DumbMove duration
     
     def is_stuck(self):
         """Check is the robot is stuck"""
@@ -185,7 +186,7 @@ class LeBotJames:
             if sum(self.common_objects_history) < 5:
                 self.iterations_since_last_stuck = 0
                 print("No Common Objects")
-                return True                
+                return True
             
         elif self.tried_to_move:
             threshold = len(common_objects) * 0.75

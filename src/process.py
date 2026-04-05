@@ -283,9 +283,10 @@ class DumbMove(Process):
     
     def complete(self):
         self.bot.MotorDriver.power(0)
+        self.bot.localiser.update_zero_velocity()
         self.bot.bot.sleep(0.25)
         return None
-    
+
 class SmartMove(Process):
     def __init__(self, bot, target_coordinates):
         self.bot = bot

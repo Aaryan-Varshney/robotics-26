@@ -86,7 +86,7 @@ class UKFLocaliser:
 
         # Split power into average and differential components
         p_avg  = (power_left + power_right) / 2.0   # drives forward/back
-        p_diff = (power_left - power_right) / 2.0   # drives rotation
+        p_diff = (power_right - power_left) / 2.0   # drives rotation (right > left → positive omega → CW/right turn)
 
         linear_velocity  = signed_linear(p_avg)
         angular_velocity = signed_angular(p_diff)
@@ -211,8 +211,8 @@ class UKFLocaliser:
                 ])
                 self.P = ensure_spd(P_restored + drift_inflation)
                 print(f"GATE: filter drifted {jump:.2f} m — restored trusted checkpoint, accepting measurement")
-            else:
-                print(f"GATE: no trusted checkpoint yet, accepting measurement unconditionally")
+            # else:
+            #     print(f"GATE: no trusted checkpoint yet, accepting measurement unconditionally")
             return True, 1.0
 
         # Recently anchored but huge jump — sensor glitch, reject.
@@ -234,12 +234,14 @@ class UKFLocaliser:
         def h(x: np.ndarray) -> np.ndarray:
             return np.array([x[self.IV], x[self.IOM]], dtype=float)
 
+        theta_before = float(self.x[self.ITH])
         self.x, self.P = self.ukf.update(
             self.x, self.P, z, R,
             h=h,
             x_angle_indices=self.x_angle_indices,
             z_angle_indices=[],
         )
+        self.x[self.ITH] = theta_before  # prevent zero-velocity cross-covariance from corrupting heading
 
     # ------------------------
     # Convenience: build R from "quality"
@@ -365,27 +367,3 @@ def localisation_tick(
             R = localiser.make_R_from_wall_marker_count(wall_marker_count)
             R = R * r_scale
             localiser.update_pose(PoseMeasurement(z=z, R=R, source="wall_pose"))
-
-
-
-if __name__ == "__main__":
-    # Tiny sanity run (no SR): simulate a few ticks with fake measurements
-    loc = UKFLocaliser()
-    dt = 0.05
-
-    for k in range(100):
-        uL, uR = 0.4, 0.45
-        tri = None
-        wall = None
-
-        # pretend every 10 ticks we get a pose fix
-        if k % 10 == 0:
-            px, py, th = loc.pose()
-            # fake "measured" pose near current estimate
-            tri = (px + np.random.randn() * 0.03, py + np.random.randn() * 0.03, wrap_angle(th + np.random.randn() * 0.05))
-
-        localisation_tick(loc, uL=uL, uR=uR, dt=dt, triangulation_pose=tri, wall_pose=wall, wall_marker_count=3)
-
-    print("Final pose:", loc.pose())
-    print("Final v,omega:", loc.velocities())
-    print("Final P diag:", np.diag(loc.covariance()))
