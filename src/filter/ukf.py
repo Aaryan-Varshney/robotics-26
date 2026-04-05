@@ -173,10 +173,9 @@ class LocaliserConfig:
     sigma_omega: float = 0.30 # rad/s — tightened from 1.20; same rationale
 
     # First-order smoothing of commanded velocities into v/omega
-    # (0..1): higher = track command faster (more responsive, noisier)
-    # INCREASED to make velocities decay faster when motors are 0, preventing runaway
-    v_cmd_smoothing: float = 0.50  # was 0.25 - faster decay to 0 when motor stops
-    om_cmd_smoothing: float = 0.50 # was 0.35 - faster decay to 0 when motor stops
+    # Closer to 1 tracks the motor power velocities more closely
+    v_cmd_smoothing: float = 0.95
+    om_cmd_smoothing: float = 0.70
 
     # Measurement noise “floors” for pose sensors (triangulation & wall-pose)
     # You can override per measurement based on quality/marker count.
@@ -186,8 +185,7 @@ class LocaliserConfig:
 
     # If you want to trust triangulation more than wall-pose, you can scale its R down:
     triangulation_R_scale: float = 0.3   # <1 means "trust more"
-    wallpose_R_scale: float = 0.7        # ~1 means baseline
-
+    wallpose_R_scale: float = 0.85       # ~1 means baseline
 
 @dataclass
 class PoseMeasurement:
