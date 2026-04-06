@@ -538,19 +538,39 @@ def calculate_box_height(marker):
 
     return height
 
-def check_sample_zone(robot_pose, marker):
+def check_sample_zone(position_vector, marker):
     """
-    TODO test if this actually works
-    Takes in the robot's position and the marker of the sample to be checked
+    Takes in the robot's position and the marker object of the sample to be checked
     Checks if a sample is currently placed in a zone by checking if the position of the sample is within the boundaries of the zone.
     Returns the zone number if the sample is in a zone, and -1 if it is not.    
     """
     sample_position = calculate_object_coords(
-        robot_pose, marker.position.distance, marker.position.horizontal_angle)
+        position_vector, marker.position.distance, marker.position.horizontal_angle)
+    print("sample position:", sample_position)
+    
     tolerance = 0.15  # metres TODO tune this value
     for zone_num, zone_boundary in enumerate(ZONES.BOUNDARIES):
-        min_corner, max_corner = zone_boundary
-        if (min_corner[0] - tolerance <= sample_position[0] <= max_corner[0] + tolerance and
-                min_corner[1] - tolerance <= sample_position[1] <= max_corner[1] + tolerance):
+        x_range = (zone_boundary[0][0], zone_boundary[1][0]- np.sign(zone_boundary[1][0])*tolerance)
+        y_range = (zone_boundary[0][1], zone_boundary[1][1]- np.sign(zone_boundary[1][1])*tolerance)
+        
+        if min(x_range) <= sample_position[0] <= max(x_range) and min(y_range) <= sample_position[1] <= max(y_range):
             return zone_num
     return -1
+
+def check_straight_line(position_vector, zone_num=None, target_coords=None):
+    """
+    Checks if there is a straight line of movement between the robot's current position and the target_coordinates that doesn't intersect with the central area, which is the main obstacle in the arena.
+    If a zone number is specified instead of target coordinates, checks if there is a straight line of movement between the robot and anywhere in the zone. TODO see if we want not the entire zone, or only parts that the cube can be deposited in
+    """
+    """
+    We will need to figure out a way to check the areas of the zone systematically. Could do this by checking the line to the centre and each of the corners apart from the corner closest to the centre, and if any of those lines are clear, then we can say there is a straight line of movement to the zone. This is because the only way for there to not be a straight line of movement to the zone is if the central area is directly in the way, and if the central area is directly in the way, then all of those lines will be blocked.
+    """
+    
+    centre_corners = CENTRE.CORNERS
+    tolerance = 0.50 # metres to account for the size of the robot, as well as some error in position estimation
+    inflated_centre_corners = [(corner[0] + np.sign(corner[0])*tolerance, corner[1] + np.sign(corner[1])*tolerance) for corner in centre_corners]
+    
+    if zone_num is not None:
+        zone_boundaries = ZONES.BOUNDARIES[zone_num]
+        
+    

@@ -149,7 +149,6 @@ class FindMarker(Process):
             
 
     def tick(self):
-        
         sub_process = DumbMove(self.bot, theta=self.direction_to_turn * (0.4))
         sub_process.tick()
         sub_process.complete()
@@ -192,7 +191,7 @@ class FindMarker(Process):
         
         self.bot.MotorDriver.power(0)
         self.bot.bot.sleep(0.25)
-        # self.bot.complete_ret = self.complete_ret TODO check what we are doing with this
+        self.bot.complete_ret = self.complete_ret # TODO check what we are doing with this
         return self.complete_ret
     
 class DumbMove(Process):
@@ -530,19 +529,59 @@ class DepositSamplesGen(Process):
         self.process_gen = self.process_generator()  # <- Keep a persistent generator
         self.current_process = None
         self.is_complete = False
+        
+        self.zone_deposit_markers = ZONES.WALL_MARKER_IDS[self.bot.zone] + self.bot.cubes_in_laboratory
+        self.found_valid_deposit_marker = False
+        self.valid_deposit_marker = None
     
     def process_generator(self):
         print('GENERATOR STARTED - depositing')
-        # # yield SmartMove(self.bot, target_coordinates=(0, 0)) # update to zone coordinates
-        # print('before dumbmove')
-        # # yield DumbMove(self.bot, dist=1300)
-        # yield Move(self.bot, marker_id=5, separation=300)
-        # print('after dumbmove')
-        print('before smartmove')
-        yield SmartMove(self.bot, target_coordinates=ZONES.CENTRE_COORDINATES[self.bot.zone])
-        print('after smartmove')
-        self.is_complete = True
+        # Add straight line vs anchor points logic here
+        angle_to_turn = calculate_angle_to_coord(target_coords=ZONES.CENTRE_COORDINATES, position_vector=self.bot.position)
+        yield DumbMove(self.bot, theta=angle_to_turn)
+        yield FindMarker(self.bot, marker_ids=self.zone_deposit_markers, align=False)
+        found_markers = self.bot.complete_ret
+        print('Found markers for deposit:', found_markers)
         
+        if found_markers:
+            # Check that the box markers are still in our own zone, and if not then remove them from the list of markers to find in the future since they won't be there anymore
+            found_wall_ids = [marker_id for marker_id in found_markers if marker_id in WALLS.WALL_MARKER_IDS]
+            found_sample_ids = [marker_id for marker_id in found_markers if marker_id in SAMPLES.SAMPLE_IDS]
+            
+            if found_wall_ids:
+                print('Found wall markers in deposit, using them for alignment and moving towards them')
+                self.found_valid_deposit_marker = True
+                
+                if len(found_wall_ids) > 1:
+                    self.valid_deposit_marker = min(found_wall_ids, key=lambda m_id: self.bot.objects[m_id].orientation.yaw)
+                else:
+                    self.valid_deposit_marker = found_wall_ids[0] # Only one visible so just use that one
+                
+            elif found_sample_ids:
+                
+                for marker_id in found_sample_ids:
+                    if marker_id in self.bot.cubes_in_laboratory:
+                        if check_sample_zone(self.bot.position, self.bot.objects[marker_id]) != self.bot.zone:
+                            print(f"Marker {marker_id} is no longer in our zone, removing from deposit markers")
+                            self.bot.cubes_in_laboratory.remove(marker_id)
+                            self.zone_deposit_markers.remove(marker_id)
+                            found_sample_ids.remove(marker_id)
+                            
+                if found_sample_ids: # Still remaining sample markers that are valid to deposit to
+                    self.found_valid_deposit_marker = True
+                    if len(found_sample_ids) > 1:
+                        self.valid_deposit_marker = min(found_sample_ids, key=lambda m_id: abs(self.bot.objects[m_id].position.horizontal_angle))
+                    else:
+                        self.valid_deposit_marker = found_sample_ids[0]
+                    print('Found a valid sample marker to deposit to, picking the one with lowest horizontal angle to align to', self.valid_deposit_marker)
+            
+            if self.found_valid_deposit_marker:
+                print(self.bot.objects.keys())
+                yield Align(self.bot, self.valid_deposit_marker)
+                yield Move(self.bot, self.valid_deposit_marker, separation=300) # TODO check the separation distance
+            else:
+                print('!!! NO VALID MARKERS FOUND TO DEPOSIT TO AT THE END, lowkey giving up for now')
+  
     def tick(self):
         print('IN DEPOSIT TICK')
         while not self.is_complete: # Should only tick once until the process generator is empty
@@ -551,30 +590,39 @@ class DepositSamplesGen(Process):
 
     def subtick(self):
         print('IN DEPOSIT SUBTICK')
+        
+        # self.stuck = self.is_stuck()
+        
         self.current_time = self.bot.bot.time()
 
+        self.bot.update_position(self.current_time - self.previous_time)
+        
         if not self.current_process:
             try:
                 self.current_process = next(self.process_gen)
                 self.is_complete = False
             except StopIteration:
                 print("All Processes Complete")
-                quit()
+                self.is_complete = True
 
-        self.current_process.tick()
+        if not self.is_complete:
+            self.current_process.tick()
 
-        if self.current_process.done():
-            self.complete_ret = self.current_process.complete()
-            self.current_process = None
+            if self.current_process.done():
+                self.complete_ret = self.current_process.complete()
+                self.current_process = None
         
         self.previous_time = self.current_time
     
     def done(self):
         print('in deposit done')
-        return self.is_complete
+        return self.is_complete # should return True always since tick only breaks when is_complete is True
     
     def complete(self):
         self.bot.MotorDriver.power(0)
+        self.bot.localiser.update_zero_velocity()
+        self.bot.complete_ret = self.complete_ret
+        self.bot.bot.sleep(0.25)
         return self.complete_ret
 
 class KnockSample(Process):
