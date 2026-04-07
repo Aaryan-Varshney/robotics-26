@@ -19,22 +19,26 @@ def main():
     error_count = 0
     while True:
 
-        try:
-            finished = bot.tick()
-            if finished:
-                return bot
+        finished = bot.tick()
+        if finished:
+            return bot
+        
+        # try:
+        #     finished = bot.tick()
+        #     if finished:
+        #         return bot
 
-        except Exception as e:
-            error_count += 1
-            print(f"ERROR !! [x{error_count}] {e}")
+        # except Exception as e:
+        #     error_count += 1
+        #     print(f"ERROR !! [x{error_count}] {e}")
 
-            if error_count >= 50:
-                print("STATUS >> Exceeded error threshold, restarting")
-                bot = ChalkToss()
+        #     if error_count >= 50:
+        #         print("STATUS >> Exceeded error threshold, restarting")
+        #         bot = ChalkToss()
 
-        else:
-            # reset count if no error
-            error_count = 0
+        # else:
+        #     # reset count if no error
+        #     error_count = 0
 
 def ChalkToss(existing = None):
     # Called it ChalkToss to pay homage to the GOAT LeBron James' iconic pre-match ritual of tossing chalf into the air (and also because it sounds cool ngl)

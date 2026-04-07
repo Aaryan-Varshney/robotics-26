@@ -56,7 +56,7 @@ class LeBotJames:
 
     def process_generator(self):
         """Generates the processes to run"""
-        yield process.Move(self, marker_id=0)
+        yield process.CollectFloorSample(self, marker_id=146)
 
     def update_objects(self):
         """Update objects the robot can see"""
@@ -143,7 +143,7 @@ class LeBotJames:
     def tick(self):
         """Called every tick"""
         # No need to call update_objects since it is called in update_position anyway which happens before the process tick where we need the updated objects
-        self.stuck = self.is_stuck()
+        self.stuck = self.is_stuck() and False
 
         if self.stuck:
             print("!!! STUCK !!!")

@@ -461,7 +461,8 @@ class MoveUltrasound(Process):
         self.bot.bot.sleep(0.25)
         return None
 
-class FindMoveGen(Process):
+class CollectFloorSample(Process):
+    """Generator which takes an ID of a sample (on the floor) that it can see, and just aims to collect it"""
     def __init__(self, bot, marker_id):
         self.bot = bot
         self.marker_id = marker_id
@@ -474,19 +475,41 @@ class FindMoveGen(Process):
         self.process_gen = self.process_generator()  # <- Keep a persistent generator
         self.current_process = None
         self.is_complete = False
+        self.complete_ret = False
+
+        # Check to see if can see marker_id
+        self.target = self.bot.objects.get(self.marker_id, None)
+        if not self.target:
+            sub_process = FindMarker(self.bot, marker_ids=[self.marker_id], align=True)
+            sub_process.tick()
+            while not sub_process.done():
+                sub_process.tick()
+            wasComplete = sub_process.complete()
+            if not wasComplete:
+                print("!!! COULD NOT FIND TARGET MARKER IN COLLECT FLOOR SAMPLE INIT, GIVING UP ON THIS PROCESS !!!")
+                self.is_complete = True
+                return
+            
+        # If marker is at too much of an angle, align to it
+        if abs(self.target.position.horizontal_angle) > 0.3: # TODO check if this threshold is good
+            sub_process = Align(self.bot, marker_id=self.marker_id)
+            sub_process.tick()
+            while not sub_process.done():
+                sub_process.tick()
+            sub_process.complete()
 
     def process_generator(self):
-        print('GENERATOR STARTED - finding')
-        yield FindMarker(self.bot, self.marker_id)
-        print('FindMarker finished')
-        print('Starting Move')
-        yield Move(self.bot, self.marker_id, separation=500)
-        print('Move finished')
-        yield Align(self.bot, self.marker_id)
-        print('Align finished')
-        print('Starting Move Ultrasound')
-        yield MoveUltrasound(self.bot)
-        print('Move Ultrasound finished')
+        
+        yield Move(self.bot, marker_id=self.marker_id, separation=400)
+        if not self.bot.is_simulated:
+            yield MoveArm(self.bot, arm='bottom', new_state=1)
+        # yield Align(self.bot, marker_id=self.marker_id)
+        yield DumbMove(self.bot, dist=400)
+        #yield MoveUltrasound(self.bot)
+        if not self.bot.is_simulated:
+            yield MoveArm(self.bot, arm='bottom', new_state=0)
+        else:
+            yield SimPickPlace(self.bot, pick=True)
 
     def tick(self):
         self.current_time = self.bot.bot.time()
@@ -497,8 +520,9 @@ class FindMoveGen(Process):
                 self.current_process = next(self.process_gen)
                 self.is_complete = False
             except StopIteration:
-                print("STATUS >> all processes in PickPalletGen process generator complete")
+                print("STATUS >> all processes in CollectFloorSample process generator complete")
                 self.is_complete = True
+                self.complete_ret = True
                 return
             
         self.current_process.tick()
@@ -512,7 +536,88 @@ class FindMoveGen(Process):
         return self.is_complete
 
     def complete(self):
-        self.bot.motors.power(0)
+        self.bot.MotorDriver.power(0)
+        return self.complete_ret
+
+class CollectRaisedSample(Process):
+    """Generator which takes an ID of a sample (on the platform) that it can see, and just aims to collect it"""
+    def __init__(self, bot, marker_id):
+        self.bot = bot
+        self.marker_id = marker_id
+        self.complete_ret = None
+
+        self.start_time = self.bot.bot.time()
+        self.current_time = self.start_time
+        self.previous_time = self.start_time
+
+        self.process_gen = self.process_generator()  # <- Keep a persistent generator
+        self.current_process = None
+        self.is_complete = False
+        self.complete_ret = False
+
+        # Check to see if can see marker_id
+        self.target = self.bot.objects.get(self.marker_id, None)
+        if not self.target:
+            sub_process = FindMarker(self.bot, marker_ids=[self.marker_id], align=True)
+            sub_process.tick()
+            while not sub_process.done():
+                sub_process.tick()
+            wasComplete = sub_process.complete()
+            if not wasComplete:
+                print("!!! COULD NOT FIND TARGET MARKER IN COLLECT RAISED SAMPLE INIT, GIVING UP ON THIS PROCESS !!!")
+                self.is_complete = True
+                return
+            
+        # If marker is at too much of an angle, align to it
+        if abs(self.target.position.horizontal_angle) > 0.3: # TODO check if this threshold is good
+            sub_process = Align(self.bot, marker_id=self.marker_id)
+            sub_process.tick()
+            while not sub_process.done():
+                sub_process.tick()
+            sub_process.complete()
+
+    def process_generator(self):
+        
+        yield Move(self.bot, marker_id=self.marker_id, separation=400)
+        if not self.bot.is_simulated:
+            yield MoveArm(self.bot, arm='bottom', new_state=1)
+        # yield Align(self.bot, marker_id=self.marker_id)
+        yield DumbMove(self.bot, dist=400)
+        #yield MoveUltrasound(self.bot)
+        if not self.bot.is_simulated:
+            yield KnockSample(self.bot, marker_id=self.marker_id, direction=1) # TODO: work out direction?
+            yield MoveArm(self.bot, arm='bottom', new_state=0)
+        else:
+            yield SimPickPlace(self.bot, pick=True)
+
+    def tick(self):
+        self.current_time = self.bot.bot.time()
+        self.delta_time = self.current_time - self.previous_time
+
+        if not self.current_process:
+            try:
+                self.current_process = next(self.process_gen)
+                self.is_complete = False
+            except StopIteration:
+                print("STATUS >> all processes in CollectRaisedSample process generator complete")
+                self.is_complete = True
+                self.complete_ret = True
+                return
+            
+        self.current_process.tick()
+        if self.current_process.done():
+            self.current_process.complete()
+            self.current_process = None
+        
+        self.previous_time = self.current_time
+    
+    def done(self):
+        return self.is_complete
+
+    def complete(self):
+        self.bot.MotorDriver.power(0)
+        return self.complete_ret
+
 
 class DepositSamplesGen(Process):
     """
@@ -579,6 +684,7 @@ class DepositSamplesGen(Process):
                 print(self.bot.objects.keys())
                 yield Align(self.bot, self.valid_deposit_marker)
                 yield Move(self.bot, self.valid_deposit_marker, separation=300) # TODO check the separation distance
+                # TODO Also add the processes to move the arms, and a final reverse and turn at this point?
             else:
                 print('!!! NO VALID MARKERS FOUND TO DEPOSIT TO AT THE END, lowkey giving up for now')
   
@@ -633,21 +739,77 @@ class KnockSample(Process):
         Tries to turn sufficiently to knock the sample off the platform
         """
         self.bot = bot
-        self.complete_ret = None
         self.marker_id = marker_id
-        self.direction = direction
+        self.complete_ret = None
+
+        self.start_time = self.bot.bot.time()
+        self.current_time = self.start_time
+        self.previous_time = self.start_time
+
+        self.process_gen = self.process_generator()  # <- Keep a persistent generator
+        self.current_process = None
+        self.is_complete = False
+        self.complete_ret = False
+
+        self.target = self.bot.objects.get(self.marker_id, None)
+        if not self.target:
+            print("!!! CANNOT SEE TARGET MARKER IN KNOCK SAMPLE INIT, GIVING UP ON THIS PROCESS !!!")
+            self.is_complete = True
+            return
         
-    def tick(self):
-        markers = self.bot.obects
+        self.direction = direction
         if self.direction is None:
-            pass
-        pass
+            angle = self.target.position.horizontal_angle
+            if angle >= 0:
+                self.direction = 1
+            else:
+                self.direction = -1
+        
+    def process_generator(self):
+
+        yield MoveArm(self.bot, arm="top", new_state=1)
+        yield DumbMove(self.bot, theta=self.direction * np.pi/4) # TODO check if this angle is good 
+        yield DumbMove(self.bot, dist=-200)
+
+        self.target = self.bot.objects.get(self.marker_id, None)
+        if self.target:
+            yield Align(self.bot, marker_id=self.marker_id)
+            dist = self.sub_process_ret
+            yield DumbMove(self.bot, dist=dist + 200) # TODO: Check this distance
+        else:
+            yield FindMarker(self.bot, marker_ids=[self.marker_id], align=True, direction_to_turn=self.direction)
+            if self.sub_process_ret:
+                dist = self.bot.objects[self.sub_process_ret].position.distance
+                yield DumbMove(self.bot, dist=dist + 200) 
+
+
+    def tick(self):
+        self.current_time = self.bot.bot.time()
+        self.delta_time = self.current_time - self.previous_time
+
+        if not self.current_process:
+            try:
+                self.current_process = next(self.process_gen)
+                self.is_complete = False
+            except StopIteration:
+                print("STATUS >> all processes in PickPalletGen process generator complete")
+                self.is_complete = True
+                self.complete_ret = True
+                return
+            
+        self.current_process.tick()
+        if self.current_process.done():
+            self.sub_process_ret = self.current_process.complete()
+            self.current_process = None
+        
+        self.previous_time = self.current_time
     
     def done(self):
-        pass
-    
+        return self.is_complete
+
     def complete(self):
-        pass
+        self.bot.MotorDriver.power(0)
+        return self.complete_ret
 
 class TestProcess(Process):
     
