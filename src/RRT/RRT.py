@@ -1,4 +1,5 @@
 import numpy as np
+from src.constants import ARENA
 
 # Node class representing a point (of indices) in the grid
 class Node:
@@ -267,9 +268,3 @@ class RRTStar:
             anchor = furthest
 
         return smoothed
-
-
-class ARENA:
-    
-    ARENA_HALF_EDGE = 2.2875 # m
-    """Half the length of the arena"""

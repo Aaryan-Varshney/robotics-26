@@ -132,10 +132,11 @@ class Align(Process):
         return dist
 
 class FindMarker(Process):
-    def __init__(self, bot, marker_ids, align=True, direction_to_turn=None):
+    def __init__(self, bot, marker_ids, align=True, direction_to_turn=None, ret_all = False):
         self.bot = bot
         self.marker_ids = marker_ids
         self.complete_ret = None
+        self.ret_all = ret_all
         self.align = align
         self.num_ticks = 0
 
@@ -146,9 +147,13 @@ class FindMarker(Process):
                 if not np.isnan(angle):
                     self.direction_to_turn = 1 if angle > 0 else -1
         else: self.direction_to_turn = direction_to_turn
-            
+    
+        # Perform the check at the start in case we can already see the markers we want to see
+        self.is_complete = self.done()            
 
     def tick(self):
+        if self.is_complete:
+            return
         sub_process = DumbMove(self.bot, theta=self.direction_to_turn * (0.4))
         sub_process.tick()
         sub_process.complete()
@@ -160,19 +165,22 @@ class FindMarker(Process):
         self.bot.update_objects()
 
         """Proposed AV change: use a set intersection to check if any of the marker ids we are looking for are in the objects we can see, instead of checking each one individually in a loop. From there determine if we want to return all the marker_ids we can see of just one. Particularly pertinant when we are looking for multiple box markers or home zone markers at once and might be able to see multiple of them at once. Big issue is also if we are aligning to a marker, but can see multiple of the markers we wanted to find."""
-        # intersection_ids = list(set(self.bot.objects.keys()) & (set(self.marker_ids)))
-        # if len(intersection_ids) > 0:
-        #     print('FOUND MARKERS IN FIND MARKER, IDs:', intersection_ids)
-        #     self.bot.MotorDriver.power(0)
-        #     self.complete_ret = intersection_ids # TODO check if we want to return all of them or just one (e.g. the closest or lowest horizontal angle)
-        #     return True
-        
-        # LP method
-        for marker_id in self.marker_ids:
-            if marker_id in self.bot.objects:
-                self.complete_ret = marker_id
+        if self.ret_all:
+            intersection_ids = list(set(self.bot.objects.keys()) & (set(self.marker_ids)))
+            print('Intersection IDs:', intersection_ids)
+            if len(intersection_ids) > 0:
+                print('FOUND MARKERS IN FIND MARKER, IDs:', intersection_ids)
                 self.bot.MotorDriver.power(0)
+                self.is_complete = True
+                self.complete_ret = intersection_ids # TODO check if we want to return all of them or just one (e.g. the closest or lowest horizontal angle)
                 return True
+        else:
+            # LP method from before
+            for marker_id in self.marker_ids:
+                if marker_id in self.bot.objects:
+                    self.complete_ret = marker_id
+                    self.bot.MotorDriver.power(0)
+                    return True
             
         if self.num_ticks >= 10:
             self.complete_ret = None
@@ -223,9 +231,9 @@ class DumbMove(Process):
             turn_time = calculate_turn_time(self.theta)
             if not turn_time:
                 turn_time=0
+                
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT, multiplier * -MOTORS.MOTOR_CONSTANT)
-            
-            # self.bot.bot.sleep(turn_time)
+
             
             while curr_time - start_time < turn_time:
                 self.bot.bot.sleep(sleep_dt)
@@ -235,7 +243,6 @@ class DumbMove(Process):
                 prev_time = curr_time
 
             self.bot.tried_to_move = True
-            # print('TURNED FOR THETA:', self.theta, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', turn_time)
 
         if self.dist is not None:
             start_time = self.bot.bot.time()
@@ -247,7 +254,6 @@ class DumbMove(Process):
             if not drive_time:
                 drive_time = 0
             self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT)
-            # self.bot.bot.sleep(drive_time)
 
             while curr_time - start_time < drive_time:
                 self.bot.bot.sleep(sleep_dt)
@@ -257,7 +263,6 @@ class DumbMove(Process):
                 prev_time = curr_time
 
             self.bot.tried_to_move = True
-            # print('DROVE FOR DIST:', self.dist, 'IN TIME:', curr_time - start_time, 'TIME CALCULATED:', drive_time)
 
         if self.time is not None:
             start_time = self.bot.bot.time()
@@ -266,8 +271,7 @@ class DumbMove(Process):
             
             time = abs(time)
             self.bot.MotorDriver.power(MOTORS.MOTOR_CONSTANT)
-            # self.bot.bot.sleep(time)
-            
+
             while curr_time - start_time < time:
                 self.bot.bot.sleep(sleep_dt)
                 curr_time = self.bot.bot.time()
@@ -626,67 +630,87 @@ class DepositSamplesGen(Process):
     """
     def __init__(self, bot):
         self.bot = bot
+        self.zone = self.bot.zone
         self.complete_ret = None
-        self.start_time = self.bot.bot.time()
-        self.current_time = self.start_time
-        self.previous_time = self.start_time
-        
-        self.process_gen = self.process_generator()  # <- Keep a persistent generator
+        self.previous_time = self.bot.bot.time()
+
         self.current_process = None
         self.is_complete = False
-        
-        self.zone_deposit_markers = ZONES.WALL_MARKER_IDS[self.bot.zone] + self.bot.cubes_in_laboratory
+
+        self.zone_deposit_markers = set(ZONES.WALL_MARKER_IDS[self.zone]) | set(self.bot.cubes_in_laboratory)
         self.found_valid_deposit_marker = False
         self.valid_deposit_marker = None
+
+        self.process_gen = self.process_generator()  # <- Keep a persistent generator, must be last
     
     def process_generator(self):
+        """
+        First we calculate our anchor point to be used to navigate back to our lab, which can be None, meaning that we should be able to see our lab and navigate to it directly, or an index from 0-3 corresponding to the corner anchor points.
+        If we have an anchor point, we can try to navigate to it directly, since the straight line check is done in the util.
+        Once we should be able to see our lab, we can turn towards it, and then use find marker to find the wall markers in our lab, or the markers of the samples we have deposited previously.
+        """
+        
         print('GENERATOR STARTED - depositing')
-        # Add straight line vs anchor points logic here
-        angle_to_turn = calculate_angle_to_coord(target_coords=ZONES.CENTRE_COORDINATES, position_vector=self.bot.position)
+        
+        anchor_idx = calculate_anchor_point(self.zone, self.bot.position)
+        if anchor_idx is not None:
+            if anchor_idx == -1:
+                print("!!! ERROR IN CALCULATING ANCHOR POINT, NO VALID ANCHOR POINTS AND BOTH BLOCKED!!!")
+                # TODO Try to move to another position and recalculate another point probably
+            else:
+                print(f"Calculated anchor point {anchor_idx} for straight line path to zone")
+                anchor_coords = ANCHOR_POINTS.CORNER_ANCHOR_POINTS[anchor_idx]
+                angle_to_turn = calculate_angle_to_coord(target_coords=anchor_coords, position_vector=self.bot.position)
+                yield DumbMove(self.bot, theta=angle_to_turn)
+                dist_to_drive = distance(self.bot.position[:-1], anchor_coords) * 1000 # mm
+                yield DumbMove(self.bot, dist=dist_to_drive)
+
+        # Then we can continue to drive towards our zone as normal
+        
+        angle_to_turn = calculate_angle_to_coord(target_coords=ARENA.CORNER_COORDS[self.zone], position_vector=self.bot.position)
         yield DumbMove(self.bot, theta=angle_to_turn)
-        yield FindMarker(self.bot, marker_ids=self.zone_deposit_markers, align=False)
+        yield FindMarker(self.bot, marker_ids=self.zone_deposit_markers, align=False, ret_all=True)
         found_markers = self.bot.complete_ret
         print('Found markers for deposit:', found_markers)
         
         if found_markers:
-            # Check that the box markers are still in our own zone, and if not then remove them from the list of markers to find in the future since they won't be there anymore
+            # Check that the box markers are still in our own zone, and if not then remove them from the list of markers to find in the future since they won't be there anymore. Should run this regardless of whether we see the zone wall markers or not since it is important
             found_wall_ids = [marker_id for marker_id in found_markers if marker_id in WALLS.WALL_MARKER_IDS]
             found_sample_ids = [marker_id for marker_id in found_markers if marker_id in SAMPLES.SAMPLE_IDS]
             
+            if found_sample_ids:
+                for marker_id in found_sample_ids[:]:  # iterate over copy to allow safe removal
+                    if marker_id in self.bot.cubes_in_laboratory:
+                        if check_sample_zone(self.bot.position, self.bot.objects[marker_id]) != self.zone:
+                            print(f"Marker {marker_id} is no longer in our zone, removing from deposit markers")
+                            self.bot.cubes_in_laboratory.remove(marker_id)
+                            self.bot.stolen_cube_ids.append(marker_id)
+                            self.bot.ph += -1 if marker_id in SAMPLES.BASIC_IDS else 1
+                            self.zone_deposit_markers.discard(marker_id)
+                            found_sample_ids.remove(marker_id)
+
             if found_wall_ids:
                 print('Found wall markers in deposit, using them for alignment and moving towards them')
                 self.found_valid_deposit_marker = True
-                
-                if len(found_wall_ids) > 1:
-                    self.valid_deposit_marker = min(found_wall_ids, key=lambda m_id: self.bot.objects[m_id].orientation.yaw)
-                else:
-                    self.valid_deposit_marker = found_wall_ids[0] # Only one visible so just use that one
-                
-            elif found_sample_ids:
-                
-                for marker_id in found_sample_ids:
-                    if marker_id in self.bot.cubes_in_laboratory:
-                        if check_sample_zone(self.bot.position, self.bot.objects[marker_id]) != self.bot.zone:
-                            print(f"Marker {marker_id} is no longer in our zone, removing from deposit markers")
-                            self.bot.cubes_in_laboratory.remove(marker_id)
-                            self.zone_deposit_markers.remove(marker_id)
-                            found_sample_ids.remove(marker_id)
-                            
-                if found_sample_ids: # Still remaining sample markers that are valid to deposit to
-                    self.found_valid_deposit_marker = True
-                    if len(found_sample_ids) > 1:
-                        self.valid_deposit_marker = min(found_sample_ids, key=lambda m_id: abs(self.bot.objects[m_id].position.horizontal_angle))
-                    else:
-                        self.valid_deposit_marker = found_sample_ids[0]
-                    print('Found a valid sample marker to deposit to, picking the one with lowest horizontal angle to align to', self.valid_deposit_marker)
+                # Use the marker most face-on to us; min() on a single element is fine
+                self.valid_deposit_marker = min(found_wall_ids, key=lambda m_id: abs(self.bot.objects[m_id].orientation.yaw))
+
+            elif found_sample_ids:  # still-valid sample markers remaining after stolen check
+                self.found_valid_deposit_marker = True
+                self.valid_deposit_marker = min(found_sample_ids, key=lambda m_id: abs(self.bot.objects[m_id].position.horizontal_angle))
+                print('Found a valid sample marker to deposit to, picking the one with lowest horizontal angle to align to', self.valid_deposit_marker)
             
             if self.found_valid_deposit_marker:
-                print(self.bot.objects.keys())
                 yield Align(self.bot, self.valid_deposit_marker)
-                yield Move(self.bot, self.valid_deposit_marker, separation=300) # TODO check the separation distance
-                # TODO Also add the processes to move the arms, and a final reverse and turn at this point?
+                yield Move(self.bot, self.valid_deposit_marker, separation=150) # TODO check the separation distance
             else:
                 print('!!! NO VALID MARKERS FOUND TO DEPOSIT TO AT THE END, lowkey giving up for now')
+
+        if not self.bot.is_simulated:
+            # In the physical robot, lift the arm, reverse, lower the arm
+            yield MoveArm(self.bot, arm='bottom', new_state=1)
+            yield DumbMove(self.bot, dist=-500)
+            yield MoveArm(self.bot, arm='bottom', new_state=0)
   
     def tick(self):
         print('IN DEPOSIT TICK')
@@ -696,13 +720,15 @@ class DepositSamplesGen(Process):
 
     def subtick(self):
         print('IN DEPOSIT SUBTICK')
-        
-        # self.stuck = self.is_stuck()
-        
-        self.current_time = self.bot.bot.time()
 
-        self.bot.update_position(self.current_time - self.previous_time)
-        
+        # self.bot.stuck = self.bot.is_stuck()
+        # if self.bot.stuck:
+        #     self.bot.un_stick()
+
+        self.current_time = self.bot.bot.time()
+        dt = self.current_time - self.previous_time
+        self.bot.update_position(dt)
+
         if not self.current_process:
             try:
                 self.current_process = next(self.process_gen)
@@ -726,6 +752,13 @@ class DepositSamplesGen(Process):
     
     def complete(self):
         self.bot.MotorDriver.power(0)
+
+        # Handle all the bot variable updates
+        self.bot.cubes_in_laboratory.extend(self.bot.cubes_in_robot_ids)
+        self.bot.ph += sum(1 if c in SAMPLES.BASIC_IDS else -1 for c in self.bot.cubes_in_robot_ids)
+        self.bot.num_cubes_in_robot = 0
+        self.bot.cubes_in_robot_ids.clear()
+        
         self.bot.localiser.update_zero_velocity()
         self.bot.complete_ret = self.complete_ret
         self.bot.bot.sleep(0.25)

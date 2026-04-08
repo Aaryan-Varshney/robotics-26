@@ -117,9 +117,22 @@ class ARENA:
     ARENA_HALF_EDGE = 2.2875  # m
     """Half the length of the arena"""
 
+    CORNER_COORDS = array([
+        (2.2875, -2.2875), (-2.2875, -2.2875), (-2.2875, 2.2875), (2.2875, 2.2875)
+    ])
 
 """Constants for markers"""
 
+
+"""Constants for the anchor points"""
+class ANCHOR_POINTS:
+    CORNER_ANCHOR_POINTS = array([
+        (1.45,-1.45), (-1.45,-1.45), (-1.45,1.45), (1.45,1.45)
+    ])
+    
+    ZONE_ANCHOR_POINTS = array([(1,3),(0,2),(1,3),(0,2)])
+    # The anchor points that should be chosen between when trying to navigate to zone i are stored in zone_anchor_points[i]
+    # So the points for zone 0/2 are 1,3 and for 1/3 are 0,2
 
 class WALLS:
 
@@ -165,7 +178,7 @@ class ZONES:
         [(2.2875, -2.2875), (1.2875, -0.2875)],
         [(-2.2875, -2.2875), (-0.2875, -1.2875)],
         [(-2.2875, 2.2875), (-1.2875, 0.2875)],
-        [(2.2875, 2.2875), (-1.2875, 0.2875)]
+        [(2.2875, 2.2875), (1.2875, 0.2875)]
     ])
 
     CENTRE_COORDINATES = array([
@@ -192,6 +205,11 @@ class CENTRE:
         (-0.61, -0.61),
         (-0.61, 0.61),
         (0.61, 0.61)
+    ])
+    TOLERANCE = 0.45 # m
+    INFLATED_CORNERS = array([
+        (0.61 + TOLERANCE, 0.61 + TOLERANCE),
+        (-0.61 - TOLERANCE, -0.61 - TOLERANCE)
     ])
 
 

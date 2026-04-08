@@ -37,26 +37,12 @@ def calculate_angle_to_coord(target_coords, position_vector):
     x, y, theta = position_vector
 
     # 1. Robot's heading vector r = (cos(theta), sin(theta)) - Unit vector pointing in that direction
-    r = np.array([np.cos(theta), np.sin(theta)])
+    bx, by = x0 - x, y0 - y
+    cos_t, sin_t = np.cos(theta), np.sin(theta)
 
-    # 2. Vector pointing from robot to box b = (x0 - x, y0 - y)
-    b = np.array([x0 - x, y0 - y])
-
-    # 3. Dot product: r . b
-    dot_product = np.dot(r, b)
-
-    # 4. 2D cross product (scalar in 2D): r_x * b_y - r_y * b_x
-    cross_product = r[0]*b[1] - r[1]*b[0]
-
-    # 5. Signed angle from r to b (anticlockwise)
-    alpha = np.arctan2(cross_product, dot_product)
-
-    alpha = -alpha
-    """
-    Convert to clockwise, left is negative to match what the robot.camera.see() returns
-    in the marker.position.horizontal_angle
-    """
-    return alpha
+    # dot = cos_t*bx + sin_t*by, cross = cos_t*by - sin_t*bx
+    # Negate to convert to clockwise (matching camera horizontal_angle convention)
+    return -np.arctan2(cos_t * by - sin_t * bx, cos_t * bx + sin_t * by)
 
 def power_function(distance: float) -> float:
     """
@@ -544,33 +530,129 @@ def check_sample_zone(position_vector, marker):
     Checks if a sample is currently placed in a zone by checking if the position of the sample is within the boundaries of the zone.
     Returns the zone number if the sample is in a zone, and -1 if it is not.    
     """
-    sample_position = calculate_object_coords(
+    sx, sy = calculate_object_coords(
         position_vector, marker.position.distance, marker.position.horizontal_angle)
-    print("sample position:", sample_position)
-    
+
     tolerance = 0.15  # metres TODO tune this value
     for zone_num, zone_boundary in enumerate(ZONES.BOUNDARIES):
-        x_range = (zone_boundary[0][0], zone_boundary[1][0]- np.sign(zone_boundary[1][0])*tolerance)
-        y_range = (zone_boundary[0][1], zone_boundary[1][1]- np.sign(zone_boundary[1][1])*tolerance)
-        
-        if min(x_range) <= sample_position[0] <= max(x_range) and min(y_range) <= sample_position[1] <= max(y_range):
+        x0, x1 = zone_boundary[0][0], zone_boundary[1][0] - np.sign(zone_boundary[1][0]) * tolerance
+        y0, y1 = zone_boundary[0][1], zone_boundary[1][1] - np.sign(zone_boundary[1][1]) * tolerance
+        if min(x0, x1) <= sx <= max(x0, x1) and min(y0, y1) <= sy <= max(y0, y1):
             return zone_num
     return -1
 
+def _segment_intersects_aabb(x0, y0, x1, y1, min_x, max_x, min_y, max_y):
+    dx = x1 - x0
+    dy = y1 - y0
+
+    t_enter = 0.0
+    t_exit = 1.0
+
+    for p, q in (
+        (-dx, x0 - min_x),
+        ( dx, max_x - x0),
+        (-dy, y0 - min_y),
+        ( dy, max_y - y0),
+    ):
+        if p == 0.0:
+            if q < 0.0:
+                return False
+        else:
+            t = q / p
+            if p < 0.0:
+                if t > t_exit:
+                    return False
+                if t > t_enter:
+                    t_enter = t
+            else:
+                if t < t_enter:
+                    return False
+                if t < t_exit:
+                    t_exit = t
+
+    return True
+
 def check_straight_line(position_vector, zone_num=None, target_coords=None):
-    """
-    Checks if there is a straight line of movement between the robot's current position and the target_coordinates that doesn't intersect with the central area, which is the main obstacle in the arena.
-    If a zone number is specified instead of target coordinates, checks if there is a straight line of movement between the robot and anywhere in the zone. TODO see if we want not the entire zone, or only parts that the cube can be deposited in
-    """
-    """
-    We will need to figure out a way to check the areas of the zone systematically. Could do this by checking the line to the centre and each of the corners apart from the corner closest to the centre, and if any of those lines are clear, then we can say there is a straight line of movement to the zone. This is because the only way for there to not be a straight line of movement to the zone is if the central area is directly in the way, and if the central area is directly in the way, then all of those lines will be blocked.
-    """
+    CENTRE_MIN_X = CENTRE.INFLATED_CORNERS[1][0]
+    CENTRE_MAX_X = CENTRE.INFLATED_CORNERS[0][0]
+    CENTRE_MIN_Y = CENTRE.INFLATED_CORNERS[1][1]
+    CENTRE_MAX_Y = CENTRE.INFLATED_CORNERS[0][1]
     
-    centre_corners = CENTRE.CORNERS
-    tolerance = 0.50 # metres to account for the size of the robot, as well as some error in position estimation
-    inflated_centre_corners = [(corner[0] + np.sign(corner[0])*tolerance, corner[1] + np.sign(corner[1])*tolerance) for corner in centre_corners]
+    if (zone_num is None) == (target_coords is None):
+        raise ValueError("Provide exactly one of zone_num or target_coords.")
+
+    rx = float(position_vector[0])
+    ry = float(position_vector[1])
+
+    if target_coords is not None:
+        tx = float(target_coords[0])
+        ty = float(target_coords[1])
+
+        return not _segment_intersects_aabb(
+            rx, ry, tx, ty,
+            CENTRE_MIN_X, CENTRE_MAX_X,
+            CENTRE_MIN_Y, CENTRE_MAX_Y
+        )
+
+    zone_boundaries = ZONES.BOUNDARIES[zone_num]
+
+    x_a = float(zone_boundaries[0][0])
+    y_a = float(zone_boundaries[0][1])
+    x_b = float(zone_boundaries[1][0])
+    y_b = float(zone_boundaries[1][1])
+
+    zone_min_x = x_a if x_a < x_b else x_b
+    zone_max_x = x_b if x_a < x_b else x_a
+    zone_min_y = y_a if y_a < y_b else y_b
+    zone_max_y = y_b if y_a < y_b else y_a
+
+    centre_x = float(ZONES.CENTRE_COORDINATES[zone_num][0])
+    centre_y = float(ZONES.CENTRE_COORDINATES[zone_num][1])
+
+    if not _segment_intersects_aabb(
+        rx, ry, centre_x, centre_y,
+        CENTRE_MIN_X, CENTRE_MAX_X,
+        CENTRE_MIN_Y, CENTRE_MAX_Y
+    ):
+        return True
+
+    candidates = (
+        (zone_min_x, zone_min_y),
+        (zone_min_x, zone_max_y),
+        (zone_max_x, zone_min_y),
+        (zone_max_x, zone_max_y),
+    )
+
+    for tx, ty in candidates:
+        if not _segment_intersects_aabb(
+            rx, ry, tx, ty,
+            CENTRE_MIN_X, CENTRE_MAX_X,
+            CENTRE_MIN_Y, CENTRE_MAX_Y
+        ):
+            return True
+
+    return False
+
+def calculate_anchor_point(target_zone, position_vector):
+    """
+    Calculates the best anchor point to move to in order to get a straight line path to the centre of the zone.
+    Chooses the corner of the zone that is closest to the robot's current position.
+    """
+    if check_straight_line(position_vector, zone_num=target_zone):
+        return None
+
+    # Needs more nuance to ensure that we are not selecting the opposite corner to the one we are going to. 
+    useful_anchors = ANCHOR_POINTS.ZONE_ANCHOR_POINTS[target_zone]
+
+    x = float(position_vector[0])
+    y = float(position_vector[1])
     
-    if zone_num is not None:
-        zone_boundaries = ZONES.BOUNDARIES[zone_num]
-        
-    
+    target_anchors = [p for p in useful_anchors if check_straight_line(position_vector=position_vector, target_coords=ANCHOR_POINTS.CORNER_ANCHOR_POINTS[p])]
+
+    if len(target_anchors) == 1:
+      return target_anchors[0]
+    elif len(target_anchors) == 2:
+      return min(target_anchors, key=lambda p: distance(p, (x,y)))
+    else:
+      print("Both anchor points are blocked, which is some BS fr")
+      return -1

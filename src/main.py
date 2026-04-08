@@ -36,9 +36,10 @@ class LeBotJames:
         self.position = None # TODO Determine where we want to start and initialise accordingly
 
         self.cubes_in_laboratory = [] # Stores the marker ids for the cubes stored in our area
-        self.cube_in_suction = False # TODO Probably should be renamed but we'll see
-        # self.cubes_in_roobt = 0 # Varies between 0, 1 and 2 as we pick up cubes
-        self.cubes_stolen = 0 # Number of cubes that have been stoled from our laboratory
+        self.num_cubes_in_robot = 0 # Varies between 0, 1 and 2 as we pick up cubes
+        self.cubes_in_robot_ids = [] # The ids of the cubes currently in our robot
+        self.stolen_cube_ids = [] # Number of cubes that have been stoled from our laboratory
+        self.ph = 7
         
         self.stuck = False
         self.iterations_since_last_stuck = 0
