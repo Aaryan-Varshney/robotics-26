@@ -94,34 +94,76 @@ def calculate_motor_power(angle: float = 0, distance: float = 0) -> tuple[float,
 
     return left_power, right_power
 
-def calculate_turn_time(theta: float):
+# def calculate_turn_time(theta: float):
+#     """
+#     Calculates the time it takes to turn a certain angle
+#     Parameters:
+#         - theta : angle to turn to (radians)
+#     Returns:
+#         - time : time to turn the angle (s)    
+#     """
+#     theta = abs(theta)
+
+#     # Time to accelerate form 0 to ANGULAR_VELOCITY
+#     t_accel = MOTORS.ANGULAR_VELOCITY / MOTORS.ANGULAR_ACCELERATION
+#     theta_accel = 0.5 * MOTORS.ANGULAR_ACCELERATION * t_accel**2
+
+#     # Time to decelerate from ANGULAR_VELOCITY to 0
+#     t_decel = MOTORS.ANGULAR_VELOCITY / MOTORS.ANGULAR_DECELERATION
+#     theta_decel = 0.5 * MOTORS.ANGULAR_DECELERATION * t_decel**2
+
+#     if theta_accel + theta_decel > theta:
+#         # If the turn is too short to reach max velocity, use kinematic equation to solve for time
+#         t_total = sqrt(
+#             2 * theta / (MOTORS.ANGULAR_ACCELERATION + MOTORS.ANGULAR_DECELERATION))
+#     else:
+#         # Remaining angle to be turned at constant velocity
+#         theta_constant = theta - (theta_accel + theta_decel)
+#         t_constant = theta_constant / MOTORS.ANGULAR_VELOCITY
+
+#         # Total time is sum of all phases
+#         t_total = t_accel + t_constant + t_decel
+
+#     return t_total
+
+def calculate_turn_time(theta: float) -> float:
     """
-    Calculates the time it takes to turn a certain angle
+    Calculates the time it takes to turn a certain angle.
+
     Parameters:
-        - theta : angle to turn to (radians)
+        theta: angle to turn (radians)
+
     Returns:
-        - time : time to turn the angle (s)    
+        time to turn the angle (s)
     """
     theta = abs(theta)
 
-    # Time to accelerate form 0 to ANGULAR_VELOCITY
-    t_accel = MOTORS.ANGULAR_VELOCITY / MOTORS.ANGULAR_ACCELERATION
-    theta_accel = 0.5 * MOTORS.ANGULAR_ACCELERATION * t_accel**2
-
-    # Time to decelerate from ANGULAR_VELOCITY to 0
-    t_decel = MOTORS.ANGULAR_VELOCITY / MOTORS.ANGULAR_DECELERATION
-    theta_decel = 0.5 * MOTORS.ANGULAR_DECELERATION * t_decel**2
-
-    if theta_accel + theta_decel > theta:
-        # If the turn is too short to reach max velocity, use kinematic equation to solve for time
-        t_total = sqrt(
-            2 * theta / (MOTORS.ANGULAR_ACCELERATION + MOTORS.ANGULAR_DECELERATION))
+    # Use slower turning constants for small turns
+    if theta <= MOTORS.SMALL_ANGLE_THRESHOLD:
+        w_max = MOTORS.SLOW_ANGULAR_VELOCITY
+        a = MOTORS.SLOW_ANGULAR_ACCELERATION
+        d = MOTORS.SLOW_ANGULAR_DECELERATION
     else:
-        # Remaining angle to be turned at constant velocity
-        theta_constant = theta - (theta_accel + theta_decel)
-        t_constant = theta_constant / MOTORS.ANGULAR_VELOCITY
+        w_max = MOTORS.ANGULAR_VELOCITY
+        a = MOTORS.ANGULAR_ACCELERATION
+        d = MOTORS.ANGULAR_DECELERATION
 
-        # Total time is sum of all phases
+    # Time to accelerate to max angular velocity
+    t_accel = w_max / a
+    theta_accel = 0.5 * a * t_accel**2
+
+    # Time to decelerate from max angular velocity to 0
+    t_decel = w_max / d
+    theta_decel = 0.5 * d * t_decel**2
+
+    if theta <= theta_accel + theta_decel:
+        # Triangular profile: cannot reach max angular velocity
+        w_peak = sqrt(2 * theta / ((1 / a) + (1 / d)))
+        t_total = (w_peak / a) + (w_peak / d)
+    else:
+        # Trapezoidal profile: accelerate, constant speed, decelerate
+        theta_constant = theta - theta_accel - theta_decel
+        t_constant = theta_constant / w_max
         t_total = t_accel + t_constant + t_decel
 
     return t_total
@@ -402,102 +444,6 @@ def average_positions(*positions):
     )
     return (x, y, theta)
 
-def initialise_RRT_grid(RRT_cell_size):
-    """
-    Creates an occupancy grid for the arena.
-
-    Grid convention:
-      - Returned array 'grid' has shape (rows, cols) where rows == cols == N.
-      - grid[row, col] == 1 -> blocked; 0 -> free.
-      - row index 0 corresponds to the top wall (y = +ARENA.HALF_EDGE - cell_size/2).
-      - col index 0 corresponds to the leftmost wall (x = -ARENA_HALF_EDGE + cell_size/2).
-      - x increases to the right (cols), y increases upward in world coords.
-
-    """
-
-    side_length = ARENA.ARENA_HALF_EDGE * 2
-    num_cells = int(np.ceil(side_length / RRT_cell_size))
-
-    x_centers = (-ARENA.ARENA_HALF_EDGE) + (np.arange(num_cells) + 0.5) * RRT_cell_size
-    y_centers = (ARENA.ARENA_HALF_EDGE) - (np.arange(num_cells) + 0.5) * RRT_cell_size
-
-    grid = np.zeros((num_cells, num_cells), dtype=int)
-    XX, YY = np.meshgrid(x_centers, y_centers)
-
-    central_area_mask = (np.abs(XX) <= (CENTRE.LENGTH / 2)) & (np.abs(YY) <= (CENTRE.LENGTH / 2))
-    grid[central_area_mask] = 1
-
-    return grid
-
-def update_RRT_grid(RRT_cell_size, current_grid, current_coordinates, objects):
-
-    if current_coordinates[0] is None or current_coordinates[1] is None or current_coordinates[2] is None:
-        return current_grid
-    
-    side_length = ARENA.ARENA_HALF_EDGE * 2
-    num_cells = int(np.ceil(side_length / RRT_cell_size))
-    
-    x_centers = (-ARENA.ARENA_HALF_EDGE) + (np.arange(num_cells) + 0.5) * RRT_cell_size
-    y_centers = (ARENA.ARENA_HALF_EDGE) - (np.arange(num_cells) + 0.5) * RRT_cell_size
-    XX, YY = np.meshgrid(x_centers, y_centers)
-    
-    for obj in objects.values():
-
-        position = calculate_object_coords(current_coordinates, obj.position.distance, obj.position.horizontal_angle)
-
-        object_mask = (distance(position, (XX, YY)) <= ((ROBOT.ROBOT_HALF_WIDTH * (2**0.5)) / 1000))
-        current_grid[object_mask] = 1
-
-    return current_grid
-
-def convert_RRT(RRT_cell_size, coordinates=None, indices=None):
-    """
-    Converts between coordinates used in the arena, and indices of the 2D Array grid in the RRT algorithm
-    - Depends on whichever is specified, returns the other
-    """
-
-    side_length = ARENA.ARENA_HALF_EDGE * 2
-    num_cells = int(np.ceil(side_length / RRT_cell_size))
-
-    if coordinates is not None:
-        x, y = coordinates
-
-        col = int((x + ARENA.ARENA_HALF_EDGE) // RRT_cell_size)
-        row = int((ARENA.ARENA_HALF_EDGE - y) // RRT_cell_size)
-
-        return row, col
-
-    if indices is not None:
-        row, col = indices
-
-        x = -ARENA.ARENA_HALF_EDGE + (col + 0.5) * RRT_cell_size
-        y =  ARENA.ARENA_HALF_EDGE - (row + 0.5) * RRT_cell_size
-
-        return x, y
-    
-    x_r, y_r, _ = current_coordinates
-    x_t, y_t = target_coordinates
-
-    def dist(a, b):
-        return np.linalg.norm([a[0] - b[0], a[1] - b[1]])
-
-    current_to_goal_dist = dist((x_r, y_r), (x_t, y_t))
-
-    valid_points = []
-
-    for point in path:
-        # Only keep points that are closer to goal than current position
-        if dist(point, (x_t, y_t)) < current_to_goal_dist:
-            valid_points.append(point)
-
-    if not valid_points:
-        return None  # or just return target
-
-    # Choose the closest valid checkpoint to the robot
-    next_checkpoint = min(valid_points, key=lambda p: dist((x_r, y_r), p))
-
-    return next_checkpoint
-
 def calculate_box_height(marker):
     """
     Takes in the entire marker object
@@ -506,22 +452,28 @@ def calculate_box_height(marker):
     Returns the height of the centre of the box above the ground in metres.
     """
     if marker.id in WALLS.WALL_MARKER_IDS:
-        return 0.15  # TODO change to the height of the wall markers' centre above the ground
-    distance = marker.position.distance / 1000  # dist in metres
+        return 0.05 + 0.178/2  # TODO change to the height of the wall markers' centre above the ground
+    """
+    DO EVERYTHING IN MILLIMETRES
+    """
+    distance = marker.position.distance # mm
     theta = marker.position.vertical_angle
 
     # Adjust vertical angle by camera decline (subtract since camera is angled down)
     adjusted_theta = theta - CAMERA.CAMERA_DECLINE
 
-    calculated_height = CAMERA.CAMERA_HEIGHT + \
-        distance * np.tan(adjusted_theta)
+    height_below_camera = distance * np.tan(adjusted_theta)
+    calculated_height = CAMERA.CAMERA_HEIGHT + height_below_camera # mm
 
+    print('Calculated height:', calculated_height)
+    
     if marker.id in SAMPLES.SAMPLE_IDS:
-        if calculated_height <= CENTRE.HEIGHT:
+        if calculated_height <= (CENTRE.HEIGHT * 1000):
+            # Less than the centre height, 
             height = SAMPLES.HALF_LENGTH / 1000
         else:
             height = CENTRE.HEIGHT + SAMPLES.HALF_LENGTH / 1000
-
+    # return is in m
     return height
 
 def check_sample_zone(position_vector, marker):

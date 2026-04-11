@@ -57,25 +57,29 @@ class MOTORS:
 
     MAX_POWER_CHANGE = 0.25
 
-    LINEAR_VELOCITY = 0.430  # m/s
+    LINEAR_VELOCITY = 0.85 # m/s
     """Linear velocity of the robot when power in both motors is 0.40 (update MOTOR_CONSTANT accordingly)"""
 
-    LINEAR_DECELERATION = 4.00  # m/s^2
-    LINEAR_ACCELERATION = 4.00  # m/s^2
+    LINEAR_DECELERATION = 6.25 # m/s^2
+    LINEAR_ACCELERATION = 6.25 # m/s^2
     """Linear acceleration/deceleration of the robot"""
 
-    # ANGULAR_VELOCITY = 10 * np.pi /9.5 # rad/s
-    ANGULAR_VELOCITY = 2.30  # rad/s
+    ANGULAR_VELOCITY = 5.75 * 1.0 # rad/s
     """Estimated angular velocity of the robot, trying to account for deceleration"""
 
-    ANGULAR_ACCELERATION = 20  # rad/s^2
-    ANGULAR_DECELERATION = 20  # rad/s^2
+    ANGULAR_ACCELERATION = 30 * 1.0 # rad/s^2
+    ANGULAR_DECELERATION = 30 * 1.0 # rad/s^2
     """Angular acceleration/deceleration of the robot"""
 
     ULTRASOUND_MOTOR_CONSTANT = 0.25
     """Motor power for both motors when driving with ultrasound"""
 
-    SLOW_MOTOR_CONSTANT = 0.25
+    SLOW_MOTOR_CONSTANT = 0.27
+    SLOW_ANGULAR_VELOCITY = 0.85
+    SLOW_ANGULAR_ACCELERATION = 15 # rad / s
+    SLOW_ANGULAR_DECELERATION = 15 # rad / s
+    SMALL_ANGLE_THRESHOLD = 0.5
+    
     SLOW_LINEAR_VELOCITY = 2 / 7.80
     """Values for slow driving for distances less than 500mm"""
 
@@ -206,7 +210,7 @@ class CENTRE:
         (-0.61, 0.61),
         (0.61, 0.61)
     ])
-    TOLERANCE = 0.45 # m
+    TOLERANCE = 0.15 # m
     INFLATED_CORNERS = array([
         (0.61 + TOLERANCE, 0.61 + TOLERANCE),
         (-0.61 - TOLERANCE, -0.61 - TOLERANCE)

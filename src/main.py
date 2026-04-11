@@ -38,7 +38,7 @@ class LeBotJames:
         self.cubes_in_laboratory = [] # Stores the marker ids for the cubes stored in our area
         self.num_cubes_in_robot = 0 # Varies between 0, 1 and 2 as we pick up cubes
         self.cubes_in_robot_ids = [] # The ids of the cubes currently in our robot
-        self.stolen_cube_ids = [] # Number of cubes that have been stoled from our laboratory
+        self.stolen_cube_ids = [] # Number of cubes that have been stolen from our laboratory
         self.ph = 7
         
         self.stuck = False
@@ -55,10 +55,79 @@ class LeBotJames:
 
         self.is_simulated = bool(str(self.bot.mode) == "RobotMode.DEV")
 
-    def process_generator(self):
-        """Generates the processes to run"""
-        yield process.CollectFloorSample(self, marker_id=146)
 
+    def morning_test(self):
+        """Generates the processes to run"""        
+        
+        # TODO: TEST THIS INITIAL MOVE PROCEDURE
+        yield process.DumbMove(self, dist=150)
+        yield process.DumbMove(self, theta=(np.pi/6))
+
+        yield process.FindMarker(self, marker_ids=constants.SAMPLES.ACIDIC_IDS, align=False, ret_all=True)
+        red_markers_seen = self.complete_ret
+        red_floor_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
+        # I'm banking on the fact that we can hard engineer the initial move procedure so it can consistently see the intended target
+        least_angle_on_floor = min(red_floor_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+        yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+        
+        yield process.FindMarker(self, marker_ids=constants.SAMPLES.ACIDIC_IDS, align=False, ret_all=True)
+        red_markers_seen = self.complete_ret
+        red_elevated_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
+        if red_elevated_markers == []:
+            yield process.DumbMove(self, dist=-100)
+            yield process.FindMarker(self, marker_ids=constants.SAMPLES.ACIDIC_IDS, align=False, ret_all=True)
+            red_markers_seen = self.complete_ret
+            red_elevated_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
+            if red_elevated_markers != []:
+                least_angle_elevated = min(red_elevated_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+                yield process.Align(self, marker_id=least_angle_elevated)
+                yield process.CollectRaisedSample(self, marker_id=least_angle_elevated)
+                
+                yield process.DepositSamplesGen(self)
+        else:
+            least_angle_elevated = min(red_elevated_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+            yield process.Align(self, marker_id=least_angle_elevated)
+            yield process.CollectRaisedSample(self, marker_id=least_angle_elevated)
+            
+            yield process.DepositSamplesGen(self)
+
+        while True:
+
+            cubes_not_in_lab = list(set(constants.SAMPLES.ACIDIC_IDS) - set(self.cubes_in_laboratory) )
+            yield process.FindMarker(self, marker_ids=cubes_not_in_lab, align=False, ret_all=True)
+            markers_seen = self.complete_ret
+
+            if markers_seen == []:
+                print("ong ts is some bs we're cooked, the thing is geeked, screw anton")
+                # yield process.DumbMove(self, dist=420)
+                # yield process.DumbMove(self, theta=np.pi/4)
+                # yield process.DumbMove(self, dist=-167)
+                # yield process.DumbMove(self, theta=-np.pi/6.7)
+
+                # TODO: Move to some other zone??
+
+            least_angle = min(markers_seen, key = lambda x: self.objects[x].position.horizontal_angle)
+            yield process.Align(self, marker_id=least_angle)
+            if utils.calculate_box_height(self.objects[least_angle]) == constants.SAMPLES.HALF_LENGTH / 1000:
+                yield process.CollectFloorSample(self, marker_id=least_angle)
+            else:
+                yield process.CollectRaisedSample(self, marker_id=least_angle)
+            
+            yield process.DepositSamplesGen(self)
+        
+        # yield process.CollectFloorSample(self, marker_id)
+        
+    def process_generator(self):
+        # TODO: MAKE SURE YOU SWAP THE PROCESS GENERATORS BEFORE THE COMPETITION
+        # yield process.Align(self, marker_id=140)
+        
+        # yield process.FindMarker(self, marker_ids=[140], align=False)
+        
+        yield process.KnockSample(self, marker_id=140)
+        
+        # yield process.FindMarker(self, marker_ids=[140])
+        
+        
     def update_objects(self):
         """Update objects the robot can see"""
 
@@ -143,12 +212,13 @@ class LeBotJames:
     
     def tick(self):
         """Called every tick"""
+        
         # No need to call update_objects since it is called in update_position anyway which happens before the process tick where we need the updated objects
-        self.stuck = self.is_stuck() and False
+        # self.stuck = self.is_stuck() and False
 
-        if self.stuck:
-            print("!!! STUCK !!!")
-            self.un_stick()
+        # if self.stuck and False:
+        #     print("!!! STUCK !!!")
+        #     self.un_stick()
 
         self.current_time = self.bot.time()
         dt = self.current_time - self.previous_time

@@ -5,7 +5,6 @@ from sr.robot3 import OUT_H0
 from src.utils import *
 
 from src.constants import *
-from src.RRT.RRT import *
 
 class Process(ABC):
     """Abstract base class for robot processes."""
@@ -63,15 +62,12 @@ class Move(Process):
             self.bot.tried_to_move = False
 
     def done(self):
-
-        # if self.target:
-        #     pass
         
         if self.missing_iterations == 0:
 
             dist = self.target.position.distance
                 
-            if dist <= self.separation or (self.motor_power[0] <= 0.1 and self.motor_power[1] <= 0.1):
+            if dist <= self.separation or (self.motor_power[0] <= 0.1 and self.motor_power[1] <= 0.1) or min(self.motor_power) <= 0.05:
                 self.completed = True
                 return True
         
@@ -98,7 +94,7 @@ class Align(Process):
         
         if self.target:
             
-            constant_power = 0.18
+            constant_power = 0.27 #was 0.24
             if self.target.position.horizontal_angle > 0:
                 angle_sign = 1
                 motor_power = (constant_power, -constant_power)
@@ -112,7 +108,8 @@ class Align(Process):
                 self.bot.update_objects()
                 # self.bot.update_position() TODO check if we want to
                 self.target = self.bot.objects.get(self.marker_id, None)
-                    
+            if not self.target:
+                print('stopped seeing target during align')
             self.bot.MotorDriver.power(0)
             self.bot.tried_to_move = True
             
@@ -128,8 +125,10 @@ class Align(Process):
         self.bot.MotorDriver.power(0)
         if self.target:
             dist = self.target.position.distance
+            
         else: dist = None
-        return dist
+        self.bot.complete_ret = dist
+        return 
 
 class FindMarker(Process):
     def __init__(self, bot, marker_ids, align=True, direction_to_turn=None, ret_all = False):
@@ -154,13 +153,22 @@ class FindMarker(Process):
     def tick(self):
         if self.is_complete:
             return
-        sub_process = DumbMove(self.bot, theta=self.direction_to_turn * (0.4))
+        sub_process = DumbMove(self.bot, theta=self.direction_to_turn * 0.30)
         sub_process.tick()
         sub_process.complete()
         self.num_ticks += 1
         self.bot.tried_to_move = True
+        self.bot.bot.sleep(0.5)
         
-    def done(self):
+        # motor_power = 0.2
+        # self.bot.MotorDriver.power(self.direction_to_turn * motor_power, -self.direction_to_turn * motor_power)
+        
+        # while self.check() == False:
+        #     pass
+        
+        # self.bot.MotorDriver.power(0)
+        
+    def check(self):
         
         self.bot.update_objects()
 
@@ -176,18 +184,23 @@ class FindMarker(Process):
                 return True
         else:
             # LP method from before
+            print(self.bot.objects.keys())
             for marker_id in self.marker_ids:
                 if marker_id in self.bot.objects:
                     self.complete_ret = marker_id
                     self.bot.MotorDriver.power(0)
                     return True
             
-        if self.num_ticks >= 10:
-            self.complete_ret = None
+        if self.num_ticks >= 15: # TODO check if this threshold is good
+            self.complete_ret = []
             self.bot.MotorDriver.power(0)
             return True
             
         return False
+    
+    def done(self):
+        # return True
+        return self.check()
     
     def complete(self):
         
@@ -203,7 +216,7 @@ class FindMarker(Process):
         return self.complete_ret
     
 class DumbMove(Process):
-    def __init__(self, bot, theta=None, dist=None, time=None):
+    def __init__(self, bot, theta=None, dist=None, time=None, motor_power = MOTORS.MOTOR_CONSTANT):
         """
         Can specify angle, distance and time to drive
         Theta in rad, dist in millimetres, time in seconds
@@ -214,6 +227,7 @@ class DumbMove(Process):
         self.dist = dist
         self.theta = theta
         self.time = time
+        self.motor_power = motor_power
         
     def tick(self):
         start_time = self.bot.bot.time()
@@ -231,9 +245,10 @@ class DumbMove(Process):
             turn_time = calculate_turn_time(self.theta)
             if not turn_time:
                 turn_time=0
-                
-            self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT, multiplier * -MOTORS.MOTOR_CONSTANT)
-
+            if self.theta <= MOTORS.SMALL_ANGLE_THRESHOLD:
+                self.bot.MotorDriver.power(multiplier * MOTORS.SLOW_MOTOR_CONSTANT, multiplier * -MOTORS.SLOW_MOTOR_CONSTANT)
+            else:
+                self.bot.MotorDriver.power(multiplier * self.motor_power, multiplier * -self.motor_power)
             
             while curr_time - start_time < turn_time:
                 self.bot.bot.sleep(sleep_dt)
@@ -253,7 +268,7 @@ class DumbMove(Process):
             drive_time = calculate_drive_time(abs(self.dist)) # power not build, could remove power built thing from the util functions
             if not drive_time:
                 drive_time = 0
-            self.bot.MotorDriver.power(multiplier * MOTORS.MOTOR_CONSTANT)
+            self.bot.MotorDriver.power(multiplier * self.motor_power)
 
             while curr_time - start_time < drive_time:
                 self.bot.bot.sleep(sleep_dt)
@@ -270,7 +285,7 @@ class DumbMove(Process):
             prev_time = start_time
             
             time = abs(time)
-            self.bot.MotorDriver.power(MOTORS.MOTOR_CONSTANT)
+            self.bot.MotorDriver.power(self.motor_power)
 
             while curr_time - start_time < time:
                 self.bot.bot.sleep(sleep_dt)
@@ -289,88 +304,6 @@ class DumbMove(Process):
         self.bot.localiser.update_zero_velocity()
         self.bot.bot.sleep(0.25)
         return None
-
-class SmartMove(Process):
-    def __init__(self, bot, target_coordinates):
-        self.bot = bot
-        self.grid = initialise_RRT_grid(RRT_cell_size = RRT.CELL_SIZE)
-
-        self.target_coordinates = target_coordinates
-        self.current_coordinates = self.bot.position
-        self.step_length = RRT.STEP_SIZE
-
-        if self.current_coordinates is not None:
-            # Turn to face target
-            angle_to_target = calculate_angle_to_coord(self.target_coordinates, self.current_coordinates)
-            sub_process = DumbMove(self.bot, theta=angle_to_target)
-            while not sub_process.done():
-                sub_process.tick()
-            sub_process.complete()
-
-            self.position = self.bot.position
-
-        self.next_checkpoint = None
-        self.last_coordinates = None
-        self.is_complete = False
-
-    def tick(self):
-        self.current_coordinates = self.bot.position
-
-        # if (self.last_coordinates is not None) and (self.self.current_coordinates is not None):
-        #     self.step_length = distance(self.current_coordinates[:-1], self.last_coordinates[:-1])
-        #     if self.step_length <= 0.01: # TODO: Check if this threshold is good
-        #         self.step_length = RRT.STEP_SIZE
-
-        self.grid = update_RRT_grid(RRT.CELL_SIZE, current_grid = self.grid, current_coordinates=self.current_coordinates, objects = self.bot.objects)
-        RRTClass = RRTStar(self.current_coordinates, self.target_coordinates, self.grid,
-                     self.step_length, RRT.MAX_ITERATIONS, RRT.ACCEPTANCE_RANGE, RRT.SEARCH_RADIUS, RRT.GOAL_SAMPLE_RATE, RRT.CELL_SIZE)
-
-        wasSuccessful = RRTClass.plan()
-        if wasSuccessful:
-            print("RRT SUCCESS, PATH FOUND")
-            path = RRTClass.path
-            print("PATH:", path)
-            self.next_checkpoint = path[1]
-            dist = distance(self.current_coordinates[:-1], self.next_checkpoint) * 1000
-            angle = calculate_angle_to_coord(self.next_checkpoint, self.current_coordinates)
-
-            dist_power = power_function(dist)
-            angle_power = angle_function(angle)
-
-            motor_power = (dist_power + angle_power[0], dist_power + angle_power[1])
-
-            print("Current coordinates:", self.current_coordinates)
-            print("Next checkpoint:", self.next_checkpoint)
-            print("DIST:", dist)
-            print("ANGLE:", angle)
-            print("DIST POWER:", dist_power)
-            print("ANGLE POWER:", angle_power)
-            print("Motor power:", motor_power)
-            print("Sleeping!\n")
-
-            self.bot.MotorDriver.power(*motor_power)
-            self.bot.bot.sleep(2) # TODO: Check if this sleep time is good for updating position and not being too laggy
-            self.bot.tried_to_move = True
-
-        else:
-            print("!!! RRT FAILURE, NO PATH FOUND !!!")
-            self.bot.bot.sleep(0.5)
-            self.bot.tried_to_move = False
-
-
-    def done(self):
-        
-        if distance(self.current_coordinates[:-1], self.target_coordinates) <= RRT.ACCEPTANCE_RANGE:
-            self.is_complete = True
-            return True
-        
-        # TODO: add additional criteria , e.g. a timeout?
-
-        return False
-    
-    def complete(self):
-        self.bot.MotorDriver.power(0)
-        return self.wasSuccessful
 
 class MoveArm(Process):
     """
@@ -505,15 +438,18 @@ class CollectFloorSample(Process):
     def process_generator(self):
         
         yield Move(self.bot, marker_id=self.marker_id, separation=400)
-        if not self.bot.is_simulated:
-            yield MoveArm(self.bot, arm='bottom', new_state=1)
+        
+        yield MoveArm(self.bot, arm='bottom', new_state=1)
         # yield Align(self.bot, marker_id=self.marker_id)
-        yield DumbMove(self.bot, dist=400)
+        # yield DumbMove(self.bot, dist=400)
+        yield MoveUltrasound(self.bot)
+        self.bot.num_cubes_in_robot += 1
+        self.bot.cubes_in_robot_ids.append(self.marker_id)
         #yield MoveUltrasound(self.bot)
-        if not self.bot.is_simulated:
-            yield MoveArm(self.bot, arm='bottom', new_state=0)
-        else:
-            yield SimPickPlace(self.bot, pick=True)
+        # if not self.bot.is_simulated:
+        yield MoveArm(self.bot, arm='bottom', new_state=0)
+        # else:
+        #     yield SimPickPlace(self.bot, pick=True)
 
     def tick(self):
         self.current_time = self.bot.bot.time()
@@ -583,16 +519,17 @@ class CollectRaisedSample(Process):
     def process_generator(self):
         
         yield Move(self.bot, marker_id=self.marker_id, separation=400)
-        if not self.bot.is_simulated:
-            yield MoveArm(self.bot, arm='bottom', new_state=1)
-        # yield Align(self.bot, marker_id=self.marker_id)
-        yield DumbMove(self.bot, dist=400)
+        yield Align(self.bot, marker_id=self.marker_id)
+        distance = self.bot.complete_ret # from the Align
+        yield DumbMove(self.bot, dist=distance-100)
         #yield MoveUltrasound(self.bot)
-        if not self.bot.is_simulated:
-            yield KnockSample(self.bot, marker_id=self.marker_id, direction=1) # TODO: work out direction?
-            yield MoveArm(self.bot, arm='bottom', new_state=0)
-        else:
-            yield SimPickPlace(self.bot, pick=True)
+        # if not self.bot.is_simulated:
+        yield KnockSample(self.bot, marker_id=self.marker_id, direction=1) # TODO: work out direction?
+        if self.sub_complete_ret:
+            self.bot.num_cubes_in_robot += 1
+            self.bot.cubes_in_robot_ids.append(self.marker_id)
+        # else:
+        #     yield SimPickPlace(self.bot, pick=True)
 
     def tick(self):
         self.current_time = self.bot.bot.time()
@@ -610,7 +547,7 @@ class CollectRaisedSample(Process):
             
         self.current_process.tick()
         if self.current_process.done():
-            self.current_process.complete()
+            self.sub_complete_ret = self.current_process.complete()
             self.current_process = None
         
         self.previous_time = self.current_time
@@ -636,6 +573,7 @@ class DepositSamplesGen(Process):
 
         self.current_process = None
         self.is_complete = False
+        self.stuck = False
 
         self.zone_deposit_markers = set(ZONES.WALL_MARKER_IDS[self.zone]) | set(self.bot.cubes_in_laboratory)
         self.found_valid_deposit_marker = False
@@ -693,7 +631,10 @@ class DepositSamplesGen(Process):
                 print('Found wall markers in deposit, using them for alignment and moving towards them')
                 self.found_valid_deposit_marker = True
                 # Use the marker most face-on to us; min() on a single element is fine
-                self.valid_deposit_marker = min(found_wall_ids, key=lambda m_id: abs(self.bot.objects[m_id].orientation.yaw))
+                if ZONES.WALL_MARKER_IDS[self.zone][1] in found_wall_ids:
+                    self.valid_deposit_marker = ZONES.WALL_MARKER_IDS[self.zone][1]
+                else:
+                    self.valid_deposit_marker = min(found_wall_ids, key=lambda m_id: abs(self.bot.objects[m_id].orientation.yaw))
 
             elif found_sample_ids:  # still-valid sample markers remaining after stolen check
                 self.found_valid_deposit_marker = True
@@ -702,15 +643,15 @@ class DepositSamplesGen(Process):
             
             if self.found_valid_deposit_marker:
                 yield Align(self.bot, self.valid_deposit_marker)
-                yield Move(self.bot, self.valid_deposit_marker, separation=150) # TODO check the separation distance
+                yield Move(self.bot, self.valid_deposit_marker, separation=400) # TODO check the separation distance
             else:
                 print('!!! NO VALID MARKERS FOUND TO DEPOSIT TO AT THE END, lowkey giving up for now')
 
-        if not self.bot.is_simulated:
-            # In the physical robot, lift the arm, reverse, lower the arm
-            yield MoveArm(self.bot, arm='bottom', new_state=1)
-            yield DumbMove(self.bot, dist=-500)
-            yield MoveArm(self.bot, arm='bottom', new_state=0)
+        # if not self.bot.is_simulated:
+        # Lift the arm, reverse, lower the arm
+        yield MoveArm(self.bot, arm='bottom', new_state=1)
+        yield DumbMove(self.bot, dist=-500)
+        yield MoveArm(self.bot, arm='bottom', new_state=0)
   
     def tick(self):
         print('IN DEPOSIT TICK')
@@ -721,9 +662,9 @@ class DepositSamplesGen(Process):
     def subtick(self):
         print('IN DEPOSIT SUBTICK')
 
-        # self.bot.stuck = self.bot.is_stuck()
-        # if self.bot.stuck:
-        #     self.bot.un_stick()
+        if self.bot.stuck and False:
+            print("!!! STUCK !!!")
+            self.bot.un_stick()
 
         self.current_time = self.bot.bot.time()
         dt = self.current_time - self.previous_time
@@ -765,7 +706,7 @@ class DepositSamplesGen(Process):
         return self.complete_ret
 
 class KnockSample(Process):
-    def __init__(self, bot, marker_id, direction=None):
+    def __init__(self, bot, marker_id, direction=1):
         """
         Takes in the bot, the marker_id to knock down, and the direction to turn if known
         If direction is not known, it will default to turning in the direction of the angle to the marker if the position is known
@@ -791,29 +732,42 @@ class KnockSample(Process):
             return
         
         self.direction = direction
-        if self.direction is None:
-            angle = self.target.position.horizontal_angle
-            if angle >= 0:
-                self.direction = 1
-            else:
-                self.direction = -1
+        # if self.direction is None:
+        #     angle = self.target.position.horizontal_angle
+        #     if angle >= 0:
+        #         self.direction = 1
+        #     else:
+        #         self.direction = -1
         
     def process_generator(self):
-
         yield MoveArm(self.bot, arm="top", new_state=1)
-        yield DumbMove(self.bot, theta=self.direction * np.pi/4) # TODO check if this angle is good 
-        yield DumbMove(self.bot, dist=-200)
+        yield DumbMove(self.bot, theta=self.direction * np.pi/4, motor_power=1) # TODO check if this angle is good
+        yield DumbMove(self.bot, theta=-self.direction * np.pi/5) # TODO check if this angle is good
+        yield DumbMove(self.bot, dist=-500)
 
         self.target = self.bot.objects.get(self.marker_id, None)
         if self.target:
             yield Align(self.bot, marker_id=self.marker_id)
             dist = self.sub_process_ret
-            yield DumbMove(self.bot, dist=dist + 200) # TODO: Check this distance
+            yield MoveArm(self.bot, arm="bottom", new_state=1)
+            # yield DumbMove(self.bot, dist=dist + 200)
+            if self.bot.num_cubes_in_robot == 0:
+                yield MoveUltrasound(self.bot)
+            else: yield DumbMove(self.bot, dist=dist)
+            yield MoveArm(self.bot, arm="bottom", new_state=0)
+            self.complete_ret = True
         else:
             yield FindMarker(self.bot, marker_ids=[self.marker_id], align=True, direction_to_turn=self.direction)
             if self.sub_process_ret:
                 dist = self.bot.objects[self.sub_process_ret].position.distance
-                yield DumbMove(self.bot, dist=dist + 200) 
+                yield MoveArm(self.bot, arm="bottom", new_state=1)
+                # yield DumbMove(self.bot, dist=dist + 200)
+                if self.bot.num_cubes_in_robot == 0:
+                    yield MoveUltrasound(self.bot)
+                else: yield DumbMove(self.bot, dist=dist)
+                yield MoveArm(self.bot, arm="bottom", new_state=0)
+                self.complete_ret = True
+            else: self.complete_ret = False
 
 
     def tick(self):

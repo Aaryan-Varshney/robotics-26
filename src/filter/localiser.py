@@ -66,8 +66,8 @@ class UKFLocaliser:
         """
 
         # --- Calibration constants ---
-        V_SLOPE     =  1.38915   # m/s per unit power
-        V_INTERCEPT = -0.11375   # m/s offset
+        V_SLOPE     =  1.526   # m/s per unit power
+        V_INTERCEPT = -0.1363   # m/s offset
 
         W_SLOPE     =  7.18647   # rad/s per unit power
         W_INTERCEPT = -0.648571  # rad/s offset

@@ -34,11 +34,14 @@ class MotorDriver:
         if abs(left) > 1:
             left = sign(left)
 
-        # print("updated MOTOR POWER VALUE:", left, right)
+        print("updated MOTOR POWER VALUE:", left, right)
 
         # TODO Check if the lines below are the exact same thing
         self.motor_board.motors[0].power = self.left_multiplier * left
         self.motor_board.motors[1].power = self.right_multiplier * right
+
+        # if left == right and left == 0:
+        #     self.bot.localiser.update_zero_velocity()
 
         self.left_power = self.left_multiplier * left
         self.right_power = self.right_multiplier * right
