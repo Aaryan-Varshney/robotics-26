@@ -64,11 +64,13 @@ class MOTORS:
     LINEAR_ACCELERATION = 6.25 # m/s^2
     """Linear acceleration/deceleration of the robot"""
 
-    ANGULAR_VELOCITY = 5.75 * 1.0 # rad/s
+    # ANGULAR_VELOCITY = 5.75 * 1.0 # rad/s
+    # ANGULAR_VELOCITY = 7.25 # rad / s
+    ANGULAR_VELOCITY = 7.75 # rad / s
     """Estimated angular velocity of the robot, trying to account for deceleration"""
 
-    ANGULAR_ACCELERATION = 30 * 1.0 # rad/s^2
-    ANGULAR_DECELERATION = 30 * 1.0 # rad/s^2
+    ANGULAR_ACCELERATION = 78 * 1.0 # rad/s^2
+    ANGULAR_DECELERATION = 78 * 1.0 # rad/s^2
     """Angular acceleration/deceleration of the robot"""
 
     ULTRASOUND_MOTOR_CONSTANT = 0.25
@@ -76,8 +78,8 @@ class MOTORS:
 
     SLOW_MOTOR_CONSTANT = 0.27
     SLOW_ANGULAR_VELOCITY = 0.85
-    SLOW_ANGULAR_ACCELERATION = 15 # rad / s
-    SLOW_ANGULAR_DECELERATION = 15 # rad / s
+    SLOW_ANGULAR_ACCELERATION = 35 # rad / s
+    SLOW_ANGULAR_DECELERATION = 35 # rad / s
     SMALL_ANGLE_THRESHOLD = 0.5
     
     SLOW_LINEAR_VELOCITY = 2 / 7.80
@@ -130,8 +132,9 @@ class ARENA:
 
 """Constants for the anchor points"""
 class ANCHOR_POINTS:
+    coord = 1.55
     CORNER_ANCHOR_POINTS = array([
-        (1.45,-1.45), (-1.45,-1.45), (-1.45,1.45), (1.45,1.45)
+        (coord,-coord), (-coord,-coord), (-coord,coord), (coord,coord)
     ])
     
     ZONE_ANCHOR_POINTS = array([(1,3),(0,2),(1,3),(0,2)])
@@ -169,7 +172,7 @@ class WALLS:
     (x, y)
     """
 
-    WALL_MARKER_IDS = frozenset(range(20))
+    WALL_MARKER_IDS = array(range(20))
     """Set of ids of markers found on walls"""
 
 
@@ -222,9 +225,9 @@ class CENTRE:
 
 class SAMPLES:
 
-    ACIDIC_IDS = frozenset(range(100, 140))  # red
-    BASIC_IDS = frozenset(range(140, 180))  # blue
-    SAMPLE_IDS = frozenset(range(100, 180))  # all
+    ACIDIC_IDS = list(array(range(100, 140)))  # red
+    BASIC_IDS = list(array(range(140, 180)))  # blue
+    SAMPLE_IDS = list(array(range(100, 180)))  # all
 
     ACIDIC_POSITIONS = array([
         (1, -1), (-1, -1), (-1, 1), (1, 1), (0.5, 0), (0, 0.5), (-0.5, 0), (0, -0.5)
@@ -237,23 +240,3 @@ class SAMPLES:
 
     HALF_LENGTH = 65  # mm
     """Half the length of the sample blocks, which are square"""
-
-
-"""Constants for the Rapidly Exploring Random Trees algorithm"""
-
-
-class RRT:
-
-    CELL_SIZE = 0.05  # metres, size of blocks to split RRT grid into
-    ACCEPTANCE_RANGE = 0.5  # metres, radius of 'target zone' around target coordinates
-
-    STEP_SIZE = 1.25  # metres, how far tree extends towards a random sample each iteration
-    MAX_ITERATIONS = 4000
-
-    # x100%, percentage of time the goal is sampled instead of a random point
-    GOAL_SAMPLE_RATE = 0.1
-    # metres, how often an edge is sampled when checking it
-    EDGE_CHECK_RESOLUTION = 0.025
-
-    # metres, radius around a node to search for nearby nodes to connect to when adding a new node
-    SEARCH_RADIUS = 2

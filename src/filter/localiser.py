@@ -69,8 +69,8 @@ class UKFLocaliser:
         V_SLOPE     =  1.526   # m/s per unit power
         V_INTERCEPT = -0.1363   # m/s offset
 
-        W_SLOPE     =  7.18647   # rad/s per unit power
-        W_INTERCEPT = -0.648571  # rad/s offset
+        W_SLOPE     =  7.43113   # rad/s per unit power
+        W_INTERCEPT = -0.723939  # rad/s offset
 
         def signed_linear(p: float) -> float:
             multiplier = 1 if p >= 0 else -1

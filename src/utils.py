@@ -2,6 +2,7 @@ import numpy as np
 from itertools import combinations
 from math import sqrt
 from src.constants import *
+# from constants import *
 
 def distance(p1, p2):
     """Gets the distance between two points in 2D space"""
@@ -444,15 +445,15 @@ def average_positions(*positions):
     )
     return (x, y, theta)
 
-def calculate_box_height(marker):
+def calculate_box_height(marker, floor_true = False):
     """
     Takes in the entire marker object
     Calculates the height of a box using the distance to the marker and the vertical angle of the marker.
     Accounts for the camera height above the ground and the decline angle of the camera.
     Returns the height of the centre of the box above the ground in metres.
     """
-    if marker.id in WALLS.WALL_MARKER_IDS:
-        return 0.05 + 0.178/2  # TODO change to the height of the wall markers' centre above the ground
+    # if marker.id in WALLS.WALL_MARKER_IDS:
+    #     return 0.05 + 0.178/2  # TODO change to the height of the wall markers' centre above the ground
     """
     DO EVERYTHING IN MILLIMETRES
     """
@@ -465,16 +466,21 @@ def calculate_box_height(marker):
     height_below_camera = distance * np.tan(adjusted_theta)
     calculated_height = CAMERA.CAMERA_HEIGHT + height_below_camera # mm
 
-    print('Calculated height:', calculated_height)
+    # print('Calculated height:', calculated_height)
     
     if marker.id in SAMPLES.SAMPLE_IDS:
         if calculated_height <= (CENTRE.HEIGHT * 1000):
             # Less than the centre height, 
             height = SAMPLES.HALF_LENGTH / 1000
+            floor = True
         else:
             height = CENTRE.HEIGHT + SAMPLES.HALF_LENGTH / 1000
+            floor = False
     # return is in m
-    return height
+    if floor_true == True:
+        return floor
+    else:
+        return height
 
 def check_sample_zone(position_vector, marker):
     """
@@ -600,11 +606,14 @@ def calculate_anchor_point(target_zone, position_vector):
     y = float(position_vector[1])
     
     target_anchors = [p for p in useful_anchors if check_straight_line(position_vector=position_vector, target_coords=ANCHOR_POINTS.CORNER_ANCHOR_POINTS[p])]
-
+    print(target_anchors)
     if len(target_anchors) == 1:
       return target_anchors[0]
     elif len(target_anchors) == 2:
-      return min(target_anchors, key=lambda p: distance(p, (x,y)))
+            return min(target_anchors, key=lambda p: distance(ANCHOR_POINTS.CORNER_ANCHOR_POINTS[p], (x, y)))
     else:
       print("Both anchor points are blocked, which is some BS fr")
       return -1
+
+pose = (1.892, -1.126, -1.544)
+calculate_anchor_point(2, pose)

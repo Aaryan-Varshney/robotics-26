@@ -37,10 +37,10 @@ class ArmDriver:
         self.arm_motor_board = bot.motor_boards['SR0KG17'] # TODO fill in the correct motor board name
         self.BottomArm = ServoDriver(bot, {
             'motor_number': 1,
-            'revert_initial_time': 0.60,
-            'revert_initial_speed': -0.1,
-            'move_alternate_time': 0.70,
-            'move_alternate_speed': 0.2,
+            'revert_initial_time': 0.57,
+            'revert_initial_speed': -0.18,
+            'move_alternate_time': 0.65,
+            'move_alternate_speed': 0.25,
             'state': 0
         })
         self.TopArm = ServoDriver(bot, {

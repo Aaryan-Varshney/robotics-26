@@ -34,7 +34,7 @@ class MotorDriver:
         if abs(left) > 1:
             left = sign(left)
 
-        print("updated MOTOR POWER VALUE:", left, right)
+        # print("updated MOTOR POWER VALUE:", left, right)
 
         # TODO Check if the lines below are the exact same thing
         self.motor_board.motors[0].power = self.left_multiplier * left

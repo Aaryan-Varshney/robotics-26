@@ -40,6 +40,8 @@ class LeBotJames:
         self.cubes_in_robot_ids = [] # The ids of the cubes currently in our robot
         self.stolen_cube_ids = [] # Number of cubes that have been stolen from our laboratory
         self.ph = 7
+
+        self.red_boxes_remaining = list(constants.SAMPLES.ACIDIC_IDS.copy())
         
         self.stuck = False
         self.iterations_since_last_stuck = 0
@@ -55,79 +57,287 @@ class LeBotJames:
 
         self.is_simulated = bool(str(self.bot.mode) == "RobotMode.DEV")
 
-
-    def morning_test(self):
-        """Generates the processes to run"""        
         
-        # TODO: TEST THIS INITIAL MOVE PROCEDURE
-        yield process.DumbMove(self, dist=150)
-        yield process.DumbMove(self, theta=(np.pi/6))
+    def process_generator(self):
+        # TODO: MAKE SURE YOU SWAP THE PROCESS GENERATORS BEFORE THE COMPETITION
+
+        """Uncomment from here"""
+        
+        # TRY AND GET FIRST BOX
+        
+        yield process.DumbMove(self, dist=100)
+        yield process.DumbMove(self, theta=(np.pi/9))
 
         yield process.FindMarker(self, marker_ids=constants.SAMPLES.ACIDIC_IDS, align=False, ret_all=True)
         red_markers_seen = self.complete_ret
         red_floor_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
         # I'm banking on the fact that we can hard engineer the initial move procedure so it can consistently see the intended target
-        least_angle_on_floor = min(red_floor_markers, key = lambda x: self.objects[x].position.horizontal_angle)
-        yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
-        
-        yield process.FindMarker(self, marker_ids=constants.SAMPLES.ACIDIC_IDS, align=False, ret_all=True)
-        red_markers_seen = self.complete_ret
-        red_elevated_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
-        if red_elevated_markers == []:
-            yield process.DumbMove(self, dist=-100)
-            yield process.FindMarker(self, marker_ids=constants.SAMPLES.ACIDIC_IDS, align=False, ret_all=True)
-            red_markers_seen = self.complete_ret
-            red_elevated_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
-            if red_elevated_markers != []:
-                least_angle_elevated = min(red_elevated_markers, key = lambda x: self.objects[x].position.horizontal_angle)
-                yield process.Align(self, marker_id=least_angle_elevated)
-                yield process.CollectRaisedSample(self, marker_id=least_angle_elevated)
-                
-                yield process.DepositSamplesGen(self)
-        else:
-            least_angle_elevated = min(red_elevated_markers, key = lambda x: self.objects[x].position.horizontal_angle)
-            yield process.Align(self, marker_id=least_angle_elevated)
-            yield process.CollectRaisedSample(self, marker_id=least_angle_elevated)
-            
+        if red_floor_markers == []:
+            print("WHAT THE ACTUAL FUDGE, HOW DID THIS HAPPEN, WE'RE COOKED, THE THING IS GEEKED, SCREW ANTON")
+        else:  
+            least_angle_on_floor = min(red_floor_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+            yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+
             yield process.DepositSamplesGen(self)
+        
+        # TRY AND GET SECOND BOX
+
+        # # Dumb Move twice because function is weird
+        # yield process.DumbMove(self, theta=np.pi/3)
+        # yield process.DumbMove(self, theta=np.pi/3)
+
+        wall_marker = (self.zone * 5) + 1
+        yield process.FindMarker(self, marker_id=wall_marker, direction_to_turn=1, align=False)
+        yield process.Move(self, marker_id=wall_marker, separation=500)
+<<<<<<< HEAD
+        yield process.DumbMove(self, theta=0.5)
+        self.bot.sleep(1)
+=======
+        # yield process.DumbMove(self, theta=0.49)
+        # self.bot.sleep(1)
+>>>>>>> 479688af32a2bb004ec346da5d4153ab06146c33
+        yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, ret_all=True, direction_to_turn=1)
+
+        red_markers_seen = self.complete_ret
+        red_floor_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m], floor_true=True)]
+
+        if red_floor_markers == []:
+            print("WHAT THE ACTUAL FUDGE, HOW DID THIS HAPPEN, WE'RE COOKED, THE THING IS GEEKED, SCREW jake")
+        else:
+            least_angle_on_floor = min(red_floor_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+<<<<<<< HEAD
+            yield process.Align(self, marker_id=least_angle_on_floor)
+            yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+            yield process.DepositSamplesGen(self, find_wall_direction=-1)
+
+        # TRY AND GET THIRD BOX
+        
+        # wall_marker = (self.zone * 5) + 1
+        # yield process.FindMarker(self, marker_id=wall_marker, direction_to_turn=1, align=False)
+        # yield process.Move(self, marker_id=wall_marker, separation=500)
+        
+        # # yield process.DumbMove(self, theta=0.59)
+        # # self.bot.sleep(1)
+        # yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, ret_all=True, direction_to_turn=1)
+
+        # red_markers_seen = self.complete_ret
+        # red_elevated_markers = [m for m in red_markers_seen if not(utils.calculate_box_height(self.objects[m], floor_true=True))]
+
+        # if red_elevated_markers == []:
+        #     print("WHAT THE ACTUAL FUDGE, HOW DID THIS HAPPEN, WE'RE COOKED, THE THING IS GEEKED, SCREW jake")
+        # else:
+        #     least_angle_on_floor = min(red_elevated_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+        #     yield process.CollectRaisedSample(self, marker_id = least_angle_on_floor)
+        #     yield process.DepositSamplesGen(self)
+        
+        # Other side of arena
+        wall_marker = ((self.zone + 1) * 5) % 20
+        yield process.FindMarker(self, marker_id=wall_marker, direction_to_turn=1, align=False)
+        yield process.Move(self, marker_id=wall_marker, separation=500)
+        yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, ret_all=True, direction_to_turn=1)
+
+        red_markers_seen = self.complete_ret
+        red_floor_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m], floor_true=True)]
+
+        if red_floor_markers == []:
+            print("WHAT THE ACTUAL FUDGE, HOW DID THIS HAPPEN, WE'RE COOKED, THE THING IS GEEKED, SCREW jake")
+        else:
+            least_angle_on_floor = min(red_floor_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+            yield process.Align(self, marker_id=least_angle_on_floor)
+            yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+            yield process.DepositSamplesGen(self, reverse=False)
+        
+        quit()
+
+        # yield process.DumbMove(self, theta=np.pi-0.01)
+
+        # yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, direction_to_turn=1, ret_all = True)
+        
+        # seen_red_ids = self.complete_ret
+        # if seen_red_ids:
+        #     elevated_reds_seen = [m for m in seen_red_ids if not utils.calculate_box_height(self.objects[m], floor_true = True)]
+            
+        #     if elevated_reds_seen:
+        #         least_horz_angle = min(elevated_reds_seen, key=lambda x: self.objects[x].position.horizontal_angle) # returns the marker_id for this
+        #         print(least_horz_angle)
+        #         yield process.CollectRaisedSample(self, marker_id=least_horz_angle)
+        #         yield process.DepositSamplesGen(self)
+        #     else:
+        #         print('Saw a floor red marker instead of a raised one')
+        #         # Might as well try and get the floor one then LOL
+        #         least_angle_on_floor = min(seen_red_ids, key = lambda x: self.objects[x].position.horizontal_angle)
+        #         yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+        #         yield process.DepositSamplesGen(self)
+        # else:
+        #     print('find marker returned None because it timed out')            
+        
+        # for m_id in seen_red_ids:
+        #     elevated_true = not (utils.caculate_box_height(marker=self.objects[seen_red_ids], floor_true=True))
+        #     if elevated_true:
+        #         elevated_red_found = m_id
+        
+        # yield process.DumbMove(self, theta=(np.pi-0.02))
+        
+        # yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, align=False, ret_all=True, direction_to_turn=1)
+        # red_markers_seen = self.complete_ret
+        # red_elevated_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) != constants.SAMPLES.HALF_LENGTH / 1000]
+        # if red_elevated_markers == []:
+        #     print("COULDNT SEE ANY ELEVATED MARKERS")
+        # else:
+        #     least_angle_elevated = min(red_elevated_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+        #     yield process.CollectRaisedSample(self, marker_id=least_angle_elevated)
+        #     yield process.DepositSamplesGen(self)
+
+        # TRY AND GET THIRD BOX
+
+        # yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, align=False, ret_all=True, direction_to_turn=1)
+        # red_markers_seen = self.complete_ret
+        # red_floor_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
+
+        # if red_floor_markers == []:
+        #     print("WHAT THE ACTUAL FUDGE, HOW DID THIS HAPPEN, WE'RE COOKED, THE THING IS GEEKED, SCREW jake")
+        # else:
+        #     least_angle_on_floor = min(red_floor_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+        #     yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+        #     yield process.DepositSamplesGen(self)
+
+=======
+            yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+            yield process.DepositSamplesGen(self)
+>>>>>>> 479688af32a2bb004ec346da5d4153ab06146c33
+
+        # TRY AND GET THIRD BOX
+        
+        wall_marker = (self.zone * 5) + 1
+        yield process.FindMarker(self, marker_id=wall_marker, direction_to_turn=1, align=False)
+        yield process.Move(self, marker_id=wall_marker, separation=500)
+        
+        # yield process.DumbMove(self, theta=0.59)
+        # self.bot.sleep(1)
+        yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, ret_all=True, direction_to_turn=1)
+
+        red_markers_seen = self.complete_ret
+        red_elevated_markers = [m for m in red_markers_seen if not(utils.calculate_box_height(self.objects[m], floor_true=True))]
+
+        if red_elevated_markers == []:
+            print("WHAT THE ACTUAL FUDGE, HOW DID THIS HAPPEN, WE'RE COOKED, THE THING IS GEEKED, SCREW jake")
+        else:
+            least_angle_on_floor = min(red_elevated_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+            yield process.CollectRaisedSample(self, marker_id = least_angle_on_floor)
+            yield process.DepositSamplesGen(self)
+        
+        # Other side of arena
+        wall_marker = ((self.zone + 1) * 5) % 20
+        yield process.FindMarker(self, marker_id=wall_marker, direction_to_turn=1, align=False)
+        yield process.Move(self, marker_id=wall_marker, separation=500)
+        yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, ret_all=True, direction_to_turn=1)
+
+        red_markers_seen = self.complete_ret
+        red_floor_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m], floor_true=True)]
+
+        if red_floor_markers == []:
+            print("WHAT THE ACTUAL FUDGE, HOW DID THIS HAPPEN, WE'RE COOKED, THE THING IS GEEKED, SCREW jake")
+        else:
+            least_angle_on_floor = min(red_floor_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+            yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+            yield process.DepositSamplesGen(self, reverse=False)
+        
+        quit()
+
+        # yield process.DumbMove(self, theta=np.pi-0.01)
+
+        # yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, direction_to_turn=1, ret_all = True)
+        
+        # seen_red_ids = self.complete_ret
+        # if seen_red_ids:
+        #     elevated_reds_seen = [m for m in seen_red_ids if not utils.calculate_box_height(self.objects[m], floor_true = True)]
+            
+        #     if elevated_reds_seen:
+        #         least_horz_angle = min(elevated_reds_seen, key=lambda x: self.objects[x].position.horizontal_angle) # returns the marker_id for this
+        #         print(least_horz_angle)
+        #         yield process.CollectRaisedSample(self, marker_id=least_horz_angle)
+        #         yield process.DepositSamplesGen(self)
+        #     else:
+        #         print('Saw a floor red marker instead of a raised one')
+        #         # Might as well try and get the floor one then LOL
+        #         least_angle_on_floor = min(seen_red_ids, key = lambda x: self.objects[x].position.horizontal_angle)
+        #         yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+        #         yield process.DepositSamplesGen(self)
+        # else:
+        #     print('find marker returned None because it timed out')            
+        
+        # for m_id in seen_red_ids:
+        #     elevated_true = not (utils.caculate_box_height(marker=self.objects[seen_red_ids], floor_true=True))
+        #     if elevated_true:
+        #         elevated_red_found = m_id
+        
+        # yield process.DumbMove(self, theta=(np.pi-0.02))
+        
+        # yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, align=False, ret_all=True, direction_to_turn=1)
+        # red_markers_seen = self.complete_ret
+        # red_elevated_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) != constants.SAMPLES.HALF_LENGTH / 1000]
+        # if red_elevated_markers == []:
+        #     print("COULDNT SEE ANY ELEVATED MARKERS")
+        # else:
+        #     least_angle_elevated = min(red_elevated_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+        #     yield process.CollectRaisedSample(self, marker_id=least_angle_elevated)
+        #     yield process.DepositSamplesGen(self)
+
+        # TRY AND GET THIRD BOX
+
+        # yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, align=False, ret_all=True, direction_to_turn=1)
+        # red_markers_seen = self.complete_ret
+        # red_floor_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
+
+        # if red_floor_markers == []:
+        #     print("WHAT THE ACTUAL FUDGE, HOW DID THIS HAPPEN, WE'RE COOKED, THE THING IS GEEKED, SCREW jake")
+        # else:
+        #     least_angle_on_floor = min(red_floor_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+        #     yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+        #     yield process.DepositSamplesGen(self)
+
 
         while True:
-
-            cubes_not_in_lab = list(set(constants.SAMPLES.ACIDIC_IDS) - set(self.cubes_in_laboratory) )
-            yield process.FindMarker(self, marker_ids=cubes_not_in_lab, align=False, ret_all=True)
-            markers_seen = self.complete_ret
-
-            if markers_seen == []:
-                print("ong ts is some bs we're cooked, the thing is geeked, screw anton")
-                # yield process.DumbMove(self, dist=420)
-                # yield process.DumbMove(self, theta=np.pi/4)
-                # yield process.DumbMove(self, dist=-167)
-                # yield process.DumbMove(self, theta=-np.pi/6.7)
-
-                # TODO: Move to some other zone??
-
-            least_angle = min(markers_seen, key = lambda x: self.objects[x].position.horizontal_angle)
-            yield process.Align(self, marker_id=least_angle)
-            if utils.calculate_box_height(self.objects[least_angle]) == constants.SAMPLES.HALF_LENGTH / 1000:
-                yield process.CollectFloorSample(self, marker_id=least_angle)
-            else:
-                yield process.CollectRaisedSample(self, marker_id=least_angle)
+        
+            yield process.DumbMove(self, theta=np.pi/3 * 0.60)
+            yield process.DumbMove(self, dist=300)
             
-            yield process.DepositSamplesGen(self)
+            
+            # Second box
+            print("\n>>>TRYING TO GET SECOND BOX<<<\n")
+            yield process.FindMarker(self, marker_ids=self.red_boxes_remaining, align=False, ret_all=True, direction_to_turn=-1)
+            red_markers_seen = self.complete_ret
+            print("RED MARKERS SEEN:", red_markers_seen)
+            red_floor_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
+            print("RED FLOOR MARKERS:", red_floor_markers)
+            # I'm banking on the fact that we can hard engineer the initial move procedure so it can consistently see the intended target
+            if red_floor_markers == []:
+                print("WHAT THE ACTUAL FUDGE, HOW DID THIS HAPPEN, WE'RE COOKED, THE THING IS GEEKED, SCREW jake")
+            else:  
+                least_angle_on_floor = min(red_floor_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+                print("LEAST ANGLE ON FLOOR:", least_angle_on_floor)
+                yield process.CollectFloorSample(self, marker_id = least_angle_on_floor)
+
+                yield process.DepositSamplesGen(self)
+            
+        # yield process.DepositSamplesGen(self)
+
+    def spare(self):
+        yield process.FindMarker(self, marker_id=103)
+        # yield process.KnockSample(self, marker_id=103)
         
-        # yield process.CollectFloorSample(self, marker_id)
-        
-    def process_generator(self):
-        # TODO: MAKE SURE YOU SWAP THE PROCESS GENERATORS BEFORE THE COMPETITION
-        # yield process.Align(self, marker_id=140)
-        
-        # yield process.FindMarker(self, marker_ids=[140], align=False)
-        
-        yield process.KnockSample(self, marker_id=140)
-        
-        # yield process.FindMarker(self, marker_ids=[140])
-        
-        
+        # yield process.FindMarker(self, marker_ids=constants.SAMPLES.ACIDIC_IDS, align=False, ret_all=True)
+        # red_markers_seen = self.complete_ret
+        # red_elevated_markers = [m for m in red_markers_seen if utils.calculate_box_height(self.objects[m]) == constants.SAMPLES.HALF_LENGTH / 1000]
+        # if red_elevated_markers == []:
+        #     print("COULDNT SEE ANYTHING")
+        #     quit()
+        # else:
+        #     least_angle_elevated = min(red_elevated_markers, key = lambda x: self.objects[x].position.horizontal_angle)
+        #     yield process.CollectRaisedSample(self, marker_id=least_angle_elevated)
+        #     yield process.DepositSamplesGen(self)
+
+
     def update_objects(self):
         """Update objects the robot can see"""
 
@@ -205,8 +415,7 @@ class LeBotJames:
 
         # 3) Output pose estimate every tick
         self.position = tuple(round(v, 3) for v in self.localiser.pose())
-        # print(f"Wall Markers Detected: {wall_n}, wall missing iterations: {self.wall_marker_missing_iterations}")
-        print("POSITION CALCULATION:", self.position)
+        print("POSITION:", self.position, 'Markers detected', wall_n, 'Wall missing', self.wall_marker_missing_iterations)
         print()
         return self.position
     
