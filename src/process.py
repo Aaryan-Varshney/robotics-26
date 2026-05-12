@@ -574,16 +574,9 @@ class DepositSamplesGen(Process):
     Generator that tries to plan a path from the current position back to the home zone and deposit the samples that the robot is holding
     Will hopefully include SmartMove if that works, and should be able to track whether a box that we deposited earlier can be locked onto to navigate towards in a findmark type approach
     """
-<<<<<<< HEAD
-    def __init__(self, bot, reverse=True, find_wall_direction=1):
-        self.bot = bot
-        self.reverse = reverse
-        self.find_wall_direction = find_wall_direction
-=======
     def __init__(self, bot, reverse=True):
         self.bot = bot
         self.reverse = reverse
->>>>>>> 479688af32a2bb004ec346da5d4153ab06146c33
         self.zone = self.bot.zone
         self.complete_ret = None
         self.previous_time = self.bot.bot.time()
@@ -688,11 +681,7 @@ class DepositSamplesGen(Process):
                 yield Align(self.bot, self.valid_deposit_marker)
                 if self.valid_deposit_marker not in self.bot.objects.keys():
                     print('DIDNT SEE THE MARKER WE ALIGNED TO IN DEPOSIT - GOING TO TRY TO FIND THE OTHER ONES AGAIN BECAUSE THIS IS SOME BS - screw gustavo')
-<<<<<<< HEAD
-                    yield FindMarker(self.bot, marker_ids=self.zone_deposit_markers, align=False, ret_all=True, direction_to_turn=self.find_wall_direction)
-=======
                     yield FindMarker(self.bot, marker_ids=self.zone_deposit_markers, align=False, ret_all=True, direction_to_turn=1)
->>>>>>> 479688af32a2bb004ec346da5d4153ab06146c33
                     self.valid_deposit_marker = self.bot.complete_ret
                     yield Align(self.bot, marker_id = self.valid_deposit_marker)
                     
@@ -718,11 +707,7 @@ class DepositSamplesGen(Process):
         if self.reverse:
             # Lift the arm, reverse, lower the arm
             yield MoveArm(self.bot, arm='bottom', new_state=1)
-<<<<<<< HEAD
-            yield DumbMove(self.bot, dist=-400)
-=======
             yield DumbMove(self.bot, dist=-300)
->>>>>>> 479688af32a2bb004ec346da5d4153ab06146c33
             yield MoveArm(self.bot, arm='bottom', new_state=0)
   
     def tick(self):
